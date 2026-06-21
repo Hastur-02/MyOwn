@@ -1,0 +1,92 @@
+// digraph OS{
+//     node [shape=record];
+//     nodesep=0.7;
+//     ranksep=0.4;
+//     // rankdir=LR;
+//     label = "File System";
+
+//     {rank = same; }
+//     //user
+//     subgraph cluster0{
+//         node [shape=record];
+//         label="User";
+
+//         App;
+//     }
+
+//     // App -> Proc;
+
+//     //kernel 
+//     subgraph cluster1{
+//         node [shape=record];
+//         label="OS Kernel";
+//         // {rank=same;App,Proc};
+
+        
+//         Table1[label = "{---Global open-file table---|{<entry>Entry|{...|{cfo|<inode>inode number|open count|perms|...}|...}}}}"];
+
+//         Proc[label = "{--- Process1 Task Struct---|...|<tbl2>Per-process open-file table|{Entry|{...|<ptr>pointer|...}}}"];
+
+//         Proc:ptr -> Table1:entry;
+//     } 
+
+//     Table1:inode -> File1:inode;
+//     add [shape = none,label = "Add entry to table",color=blue,fontcolor=blue];
+
+//     //disk
+//     subgraph cluster2{
+//         node [shape=record];
+//         {rank=same;}
+//         label="Disk";
+//         Dir[label = "{<inode>----Inode for Directory----|{Block Pointer|{...|<ptr>Dir Block Pointer|...}}}"];
+//         DirBlk[label = "{<Dir>----Directory block----|{Dir Entry|{...|{<inode>inode number|<len>Entry length|file name length|<name>filename}|...}}}"];
+//         Dir:ptr -> DirBlk:Dir;
+//         DirBlk:inode -> File1:inode;
+
+//         File1[label = "{<inode>----Inode for file1----|...|{Block Pointer|{...|<1>Block1 Pointer|<2>Block2 Pointer|<3>Block3 Pointer|...}}}"];
+//         File1Blk1[label = "File1 block"];
+//         File1Blk2[label = "File1 block"];
+//         File1Blk3[label = "File1 block"];
+//         File1:1 -> File1Blk1;
+//         File1:2 -> File1Blk2;
+//         File1:3 -> File1Blk3;
+//     } 
+
+//     // Read 
+//     App -> Proc:ptr[label = "read(fd)", color=red,fontcolor=red];
+//     App -> Dir:inode[label = "open(filepath)", color=blue,fontcolor=blue];
+//     Dir:inode -> DirBlk:name[label="filename match", color=blue,fontcolor=blue];
+//     DirBlk:inode -> add -> Table1:inode[color=blue,fontcolor=blue];
+// }
+digraph OS{
+    node [shape=record];
+    nodesep=0.7;
+    ranksep=0.4;
+    fontsize=1;
+    // rankdir=LR;
+    // label = "File System";
+
+    null[label = "",shape=point];
+    build[label = "build"];
+    simplify[label = "simplify"];
+    coalesce[label = "coalesce"];
+    freeze[label = "freeze"];
+    potentialspill[label = "potential spill"];
+    select[label = "select"]
+    actualspill[label = "actual spill"];
+
+    null -> build;
+    build -> simplify[label = "构建互斥图,将节点标记为move-related/non-move-related",fontsize=10];
+    simplify -> coalesce[label = "将non-move-related节点移除",fontsize=10];
+    coalesce -> simplify[label = "使用合并算法进行合并,直到没有move-related节点",fontsize=10];
+    coalesce -> freeze[label = "只存在significant degree节点或move-related节点",fontsize=10];
+    freeze -> simplify[label = "将move-related节点标记为non-move-related,放弃合并,重新化简",fontsize=10];
+    freeze -> potentialspill[label = "不存在low degree节点,选择一个potential spill节点push入栈",fontsize=10];
+    potentialspill -> select[label = "全部push,开始重建",fontsize=10];
+    select -> selsect[label = "不断pop,并染色",fontsize=10];
+    select -> actualspill[label = "遇到actual spill",fontsize=10];
+    actualspill -> build[label = "重写代码,重新build",fontsize=10];
+
+    null2[label = "",shape=point];
+    actualspill -> null2[label = "actual spill完成,返回",fontsize=10];
+}

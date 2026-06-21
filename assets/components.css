@@ -1,0 +1,320 @@
+/*******************************************************************************
+COMPONENTS STYLES
+
+Styles for note-taking components: callouts (theo/lemma/corollary/def/note/sum/
+eg/stick/algo), inline colors, and pseudocode blocks.
+
+Complements custom.css callout base styles. Uses CSS variables for light/dark
+theming, following the pattern established in theme.css.
+*******************************************************************************/
+
+/*******************************************************************************
+CSS CUSTOM PROPERTIES (Component Variables)
+*******************************************************************************/
+
+:root {
+    /* Light mode callout border + background tints */
+    --callout-theo-border: #c0392b;
+    --callout-theo-bg: rgba(231, 76, 60, 0.08);
+
+    --callout-lemma-border: #27ae60;
+    --callout-lemma-bg: rgba(39, 174, 96, 0.08);
+
+    --callout-corollary-border: #e67e22;
+    --callout-corollary-bg: rgba(243, 156, 18, 0.10);
+
+    --callout-def-border: #2980b9;
+    --callout-def-bg: rgba(52, 152, 219, 0.08);
+
+    --callout-note-border: #a93226;
+    --callout-note-bg: rgba(231, 76, 60, 0.10);
+
+    --callout-sum-border: #1e8449;
+    --callout-sum-bg: rgba(39, 174, 96, 0.10);
+
+    --callout-eg-border: #2471a3;
+    --callout-eg-bg: rgba(52, 152, 219, 0.10);
+
+    --callout-stick-bg: #fff9c4;
+    --callout-stick-border: #f1c40f;
+    --callout-stick-shadow: rgba(0, 0, 0, 0.15);
+
+    --callout-algo-border: #34495e;
+    --callout-algo-bg: rgba(52, 73, 94, 0.06);
+    --callout-algo-code-bg: var(--theme-pre-bg);
+
+    /* Inline color values */
+    --inline-red: #c0392b;
+    --inline-blue: #2980b9;
+    --inline-green: #27ae60;
+    --inline-yellow: #b7950b;
+    --inline-black: #111;
+}
+
+/* Dark mode variables - follows theme.css pattern (dark is default when no data-theme) */
+html[data-theme="dark"],
+html:not([data-theme]) {
+    --callout-theo-border: #e74c3c;
+    --callout-theo-bg: rgba(231, 76, 60, 0.15);
+
+    --callout-lemma-border: #2ecc71;
+    --callout-lemma-bg: rgba(39, 174, 96, 0.15);
+
+    --callout-corollary-border: #f39c12;
+    --callout-corollary-bg: rgba(243, 156, 18, 0.15);
+
+    --callout-def-border: #5dade2;
+    --callout-def-bg: rgba(52, 152, 219, 0.15);
+
+    --callout-note-border: #ec7063;
+    --callout-note-bg: rgba(231, 76, 60, 0.18);
+
+    --callout-sum-border: #58d68d;
+    --callout-sum-bg: rgba(39, 174, 96, 0.18);
+
+    --callout-eg-border: #5dade2;
+    --callout-eg-bg: rgba(52, 152, 219, 0.18);
+
+    --callout-stick-bg: #5d5715;
+    --callout-stick-border: #d4ac0d;
+    --callout-stick-shadow: rgba(0, 0, 0, 0.4);
+
+    --callout-algo-border: #7f8c8d;
+    --callout-algo-bg: rgba(127, 140, 141, 0.12);
+    --callout-algo-code-bg: var(--theme-pre-bg);
+
+    --inline-red: #e74c3c;
+    --inline-blue: #5dade2;
+    --inline-green: #2ecc71;
+    --inline-yellow: #f1c40f;
+    --inline-black: #ddd;
+}
+
+/* System preference: only apply light variables when no explicit theme is set */
+@media (prefers-color-scheme: light) {
+    html:not([data-theme]) {
+        --callout-theo-border: #c0392b;
+        --callout-theo-bg: rgba(231, 76, 60, 0.08);
+
+        --callout-lemma-border: #27ae60;
+        --callout-lemma-bg: rgba(39, 174, 96, 0.08);
+
+        --callout-corollary-border: #e67e22;
+        --callout-corollary-bg: rgba(243, 156, 18, 0.10);
+
+        --callout-def-border: #2980b9;
+        --callout-def-bg: rgba(52, 152, 219, 0.08);
+
+        --callout-note-border: #a93226;
+        --callout-note-bg: rgba(231, 76, 60, 0.10);
+
+        --callout-sum-border: #1e8449;
+        --callout-sum-bg: rgba(39, 174, 96, 0.10);
+
+        --callout-eg-border: #2471a3;
+        --callout-eg-bg: rgba(52, 152, 219, 0.10);
+
+        --callout-stick-bg: #fff9c4;
+        --callout-stick-border: #f1c40f;
+        --callout-stick-shadow: rgba(0, 0, 0, 0.15);
+
+        --callout-algo-border: #34495e;
+        --callout-algo-bg: rgba(52, 73, 94, 0.06);
+        --callout-algo-code-bg: var(--theme-pre-bg);
+
+        --inline-red: #c0392b;
+        --inline-blue: #2980b9;
+        --inline-green: #27ae60;
+        --inline-yellow: #b7950b;
+        --inline-black: #111;
+    }
+}
+
+/*******************************************************************************
+BLOCK CALLOUT STYLES
+*******************************************************************************/
+
+/* callout base is defined in custom.css; here we add component-specific styles */
+
+/* 定理 theo - red */
+.callout-theo {
+    border-left-color: var(--callout-theo-border);
+    background: var(--callout-theo-bg);
+}
+
+/* 引理 lemma - green */
+.callout-lemma {
+    border-left-color: var(--callout-lemma-border);
+    background: var(--callout-lemma-bg);
+}
+
+/* 推论 corollary - yellow/orange */
+.callout-corollary {
+    border-left-color: var(--callout-corollary-border);
+    background: var(--callout-corollary-bg);
+}
+
+/* 定义 def - blue */
+.callout-def {
+    border-left-color: var(--callout-def-border);
+    background: var(--callout-def-bg);
+}
+
+/* 注意 note - red (different shade from theo) */
+.callout-note {
+    border-left-color: var(--callout-note-border);
+    background: var(--callout-note-bg);
+}
+
+/* 总结 sum - green */
+.callout-sum {
+    border-left-color: var(--callout-sum-border);
+    background: var(--callout-sum-bg);
+}
+
+/* 例子 eg - blue */
+.callout-eg {
+    border-left-color: var(--callout-eg-border);
+    background: var(--callout-eg-bg);
+}
+
+/* 便签 stick - yellow sticky note, rotated with shadow */
+.callout-stick {
+    background: var(--callout-stick-bg);
+    border-left: none;
+    border: 1px solid var(--callout-stick-border);
+    border-radius: 0.3rem;
+    transform: rotate(-0.5deg);
+    box-shadow: 0 2px 6px var(--callout-stick-shadow);
+    width: 65%;
+    margin-left: 0;
+    margin-right: auto;
+}
+
+/* 算法/伪代码 algo - dark border, monospace code */
+.callout-algo {
+    border-left-color: var(--callout-algo-border);
+    background: var(--callout-algo-bg);
+}
+
+/*******************************************************************************
+CALLOUT SUB-ELEMENTS
+*******************************************************************************/
+
+.callout-title {
+    font-weight: 600;
+    margin-bottom: 0.4em;
+    color: var(--theme-heading);
+}
+
+.callout-content {
+    line-height: 1.8;
+}
+
+.callout-content > p {
+    margin: 0 0 0.6em 0;
+}
+
+.callout-content > p:last-child {
+    margin-bottom: 0;
+}
+
+.callout-proof {
+    margin-top: 0.8em;
+    padding-top: 0.6em;
+    border-top: 1px dashed var(--highlight-weak, rgba(128, 128, 128, 0.3));
+    font-size: 0.95em;
+}
+
+.callout-proof::before {
+    content: "证明: ";
+    font-weight: 600;
+    color: var(--theme-heading);
+}
+
+/*******************************************************************************
+PSEUDOCODE BLOCKS
+*******************************************************************************/
+
+.algo-code {
+    margin: 0.5em 0 0 0;
+    padding: 0.8em 1em;
+    background: var(--callout-algo-code-bg);
+    border-radius: 0.3rem;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.9em;
+    line-height: 1.5;
+    overflow-x: auto;
+    white-space: pre;
+}
+
+.callout-algo .callout-title {
+    margin-bottom: 0.2em;
+}
+
+/*******************************************************************************
+INLINE COLOR STYLES
+*******************************************************************************/
+
+/* Colored underline inline styles */
+.inline-color-red {
+    color: var(--inline-red);
+    text-decoration: underline;
+    text-decoration-color: var(--inline-red);
+    text-underline-offset: 0.15em;
+}
+
+.inline-color-blue {
+    color: var(--inline-blue);
+    text-decoration: underline;
+    text-decoration-color: var(--inline-blue);
+    text-underline-offset: 0.15em;
+}
+
+.inline-color-green {
+    color: var(--inline-green);
+    text-decoration: underline;
+    text-decoration-color: var(--inline-green);
+    text-underline-offset: 0.15em;
+}
+
+.inline-color-yellow {
+    color: var(--inline-yellow);
+    text-decoration: underline;
+    text-decoration-color: var(--inline-yellow);
+    text-underline-offset: 0.15em;
+}
+
+/* Colored border box inline styles */
+.inline-box-red {
+    border: 1px solid var(--inline-red);
+    border-radius: 0.2em;
+    padding: 0 0.25em;
+}
+
+.inline-box-blue {
+    border: 1px solid var(--inline-blue);
+    border-radius: 0.2em;
+    padding: 0 0.25em;
+}
+
+.inline-box-black {
+    border: 1px solid var(--inline-black);
+    border-radius: 0.2em;
+    padding: 0 0.25em;
+}
+
+/*******************************************************************************
+MOBILE ADAPTATION
+*******************************************************************************/
+
+@media (max-width: 760px) {
+    .callout-stick {
+        width: 90%;
+        transform: none;
+    }
+
+    .algo-code {
+        font-size: 0.85em;
+    }
+}

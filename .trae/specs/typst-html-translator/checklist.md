@@ -1,0 +1,19 @@
+- [ ] 项目已初始化 git 仓库，`.gitignore` 正确忽略 `_site/`、`.DS_Store` 等生成文件
+- [ ] `tufted-lib/components.typ` 存在并定义了全部 12+ 种组件函数
+- [ ] 组件函数在 `target() == "html"` 时输出带语义化 class 的 HTML 元素
+- [ ] 组件函数在 PDF 模式下输出带样式的盒子（不依赖 showybox/colorful-boxes 包）
+- [ ] `assets/components.css` 为所有组件 class 提供视觉样式
+- [ ] 组件样式支持深色模式（通过 CSS 变量）
+- [ ] `transform.py` 能读取 `source/` 下的 `.typ` 文件并输出到 `content/`
+- [ ] `transform.py` 不修改 `source/` 下的任何文件（非破坏性）
+- [ ] 转换后的文件不包含 `#import "@preview/showybox"`、`#import "@preview/codly"` 等 PDF 专用包导入
+- [ ] 转换后的文件不包含 `#let theo(...)`、`#let def(...)` 等自定义函数定义
+- [ ] 转换后的文件保留 `#theo(...)`、`#def(...)`、`#note(...)` 等组件调用（由组件库定义）
+- [ ] 符号别名（`#exist`、`#alpha` 等）已替换为 `#sym.exists`、`#sym.alpha` 等标准形式
+- [ ] `#tree(...)`/`#diagram(...)` 调用已替换为图片引用或文本占位
+- [ ] `build.py build` 能成功编译所有 `.typ` 文件为 HTML，无编译错误
+- [ ] `build.py preview` 能启动本地预览服务器
+- [ ] 生成的 HTML 中包含 `callout-theo`/`callout-def`/`callout-note` 等 class 的元素
+- [ ] `config.typ` 已正确配置站点标题、导航、作者等信息
+- [ ] `.github/workflows/deploy.yml` 存在并配置了 GitHub Pages 部署
+- [ ] 所有文件已纳入 git 版本管理
