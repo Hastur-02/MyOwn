@@ -252,7 +252,7 @@
               - e-transition 也要考虑，且不算在字符数里
             + 具体的转换方法:$"NFA" M = (K,Sigma,Delta,s,F) , "DFA" M' = (K',Sigma',Delta',s',F')$
               - $K' = 2^K = {Q : Q subset.eq K}$
-              - $F' = {Q in K': Q sect F eq.not emptyset}$
+              - $F' = {Q in K': Q inter F eq.not emptyset}$
               - $s' = E(s)$
                 - 定义$forall q in K, E(q) = {p in K: (q,e) tack.r_M^* (p,e)}$
                 - 即E(q)是q可以通过e-transition 到达的状态集合(#sym.epsilon\闭包)

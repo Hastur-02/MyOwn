@@ -736,6 +736,9 @@ def transform(text: str, title: str, description: str, date: str) -> str:
     # C: 替换符号别名
     body = replace_sym_aliases(body)
 
+    # C2: 替换已移除的数学符号 (sect -> inter, Typst 0.15+ 已移除 sect)
+    body = re.sub(r"\bsect\b", "inter", body)
+
     # D: 替换 tree/diagram
     body = replace_tree_diagram(body)
 
