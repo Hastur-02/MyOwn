@@ -15,7 +15,7 @@
   feed-dir: ("/Notes/",),
 
   header-elements: (
-    [你好 Ciallo～(∠・ω< )⌒☆],
+    [你好],
   ),
   footer-elements: (
     "© 2026 Hmmmm",
