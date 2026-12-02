@@ -26,7 +26,7 @@ HEADER = '''#import "/config.typ": template, tufted
     }
   },
 )
-#let schedule(..args) = html.frame(block(width: 460pt, timeliney.timeline(..args)))
+#let schedule(..args) = html.div(class: "schedule-diagram", html.frame(block(width: 460pt, timeliney.timeline(..args))))
 
 = 操作系统原理与实践笔记
 #set heading(offset: 1)

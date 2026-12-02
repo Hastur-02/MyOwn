@@ -193,6 +193,9 @@ table tbody tr:hover {
 	background-color: var(--theme-table-row-hover);
 }
 
+.compiler-tree > svg,
+.compiler-diagram > svg,
+.schedule-diagram > svg,
 [role="math"] {
 	filter: var(--theme-math-filter);
 }
