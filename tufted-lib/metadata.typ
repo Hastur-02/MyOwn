@@ -1,3 +1,5 @@
+#import "links.typ": site-link
+
 #let seo-tags(
   title: "",
   author: none,
@@ -82,7 +84,7 @@
   html.meta(name: "viewport", content: "width=device-width, initial-scale=1")
   html.meta(name: "generator", content: "Typst")
 
-  // Page title and favicon
+  // Page title
   let page-title = if title != "" {
     title
   } else if website-title != "" {
@@ -91,7 +93,6 @@
     "Untitled Page"
   }
   html.title(page-title)
-  html.link(rel: "icon", href: "/assets/favicon.ico")
 
   // Date
   if type(date) == datetime {
@@ -106,7 +107,7 @@
     html.link(
       rel: "alternate",
       type: "application/rss+xml",
-      href: "/feed.xml",
+      href: site-link("/feed.xml"),
       title: rss-title + " RSS Feed",
     )
   }
@@ -115,13 +116,7 @@
   let page-path = sys.inputs.at("page-path", default: none)
 
   let canonical-url = if website-url != none and page-path != none {
-    let clean-site-url = website-url.trim("/", at: end)
-    let clean-path = page-path.trim("/")
-    if clean-path == "" {
-      clean-site-url + "/"
-    } else {
-      clean-site-url + "/" + clean-path + "/"
-    }
+    website-url.trim("/", at: end) + "/" + page-path.trim("/", at: start)
   } else {
     none
   }

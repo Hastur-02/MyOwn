@@ -10,7 +10,7 @@
   website-title: "Hmmmm's Notes",
   author: "@Hmmmm",
   description: "课程笔记，使用 Typst 编写",
-  website-url: "https://Hmmmm.github.io/",
+  website-url: "https://hastur-02.github.io/MyOwn/",
   lang: "zh",
   feed-dir: ("/Notes/",),
 

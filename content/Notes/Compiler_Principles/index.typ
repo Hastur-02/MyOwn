@@ -1,10 +1,132 @@
-#import "../index.typ": template, tufted
+#import "/config.typ": template
 #import "/tufted-lib/components.typ": *
-#show: template.with(
-  title: "2024 ZJU 编译原理课程笔记",
-  description: "浙江大学 2024 编译原理课程笔记",
-  date: "2024",
-)
+#show: template.with(title: "2024 ZJU 编译原理课程笔记", description: "浙江大学 2024 编译原理课程笔记", date: "2024")
+  #let exist = sym.exists
+  #let emptyset = sym.emptyset
+  #let in1 = sym.in
+  #let omega = sym.omega
+  #let alpha = sym.alpha
+  #let beta = sym.beta
+  #let gamma = sym.gamma
+  #let delta = sym.delta
+  #let epsilon = sym.epsilon
+  #let zeta = sym.zeta
+  #let eta = sym.eta
+  #let theta = sym.theta
+  #let iota = sym.iota
+  #let kappa = sym.kappa
+  #let lambda = sym.lambda
+  #let mu = sym.mu
+  #let nu = sym.nu
+  #let xi = sym.xi
+  #let pi = sym.pi
+  #let rho = sym.rho
+  #let sigma = sym.sigma
+  #let tau = sym.tau
+  #let upsilon = sym.upsilon
+  #let phi = sym.phi
+  #let chi = sym.chi
+  #let psi = sym.psi
+//绘制图
+  #import "@preview/syntree:0.3.1": tree
+  #import "@preview/fletcher:0.6.0" as fletcher: diagram, node, edge
+  #import fletcher.shapes: pill, parallelogram, diamond, hexagon
+  // fletcher 0.6 移除了 brace 形状, 这里用自定义形状重新实现 (需在 diagram 中传入 brace-shape)
+  // 用法: node(pos, shape: "brace", dir: right, label: [...], length: 9em)
+  //       node(enclose: (...), shape: "brace", dir: right, label: [...], sep: 12pt)
+  #let brace-shape = fletcher.cetz.draw.set-style(node: (brace: (
+    dir: right, label: none, length: auto, sep: 0pt,
+    draw: n => {
+      let draw = fletcher.cetz.draw
+      let (w, h) = n.size
+      let s = n.style
+      let len = if s.length == auto { h * n.unit-length } else { s.length }
+      let sep = s.sep.to-absolute() / n.unit-length
+      let glyph = if s.dir == left { sym.brace.l } else { sym.brace.r }
+      let b = math.equation(math.stretch(glyph, size: len))
+      if s.dir == left {
+        let body = grid(columns: 2, column-gutter: 2pt, align: horizon + right, s.label, b)
+        draw.content((-w / 2 - sep, 0), body, anchor: "east")
+      } else {
+        let body = grid(columns: 2, column-gutter: 2pt, align: horizon + left, b, s.label)
+        draw.content((w / 2 + sep, 0), body, anchor: "west")
+      }
+    },
+  )))
+
+// Syntree measures its children in paged layout inside the outer HTML frame.
+#let syntax-tree = tree
+#let tree(..args) = context {
+  let drawing = syntax-tree(..args)
+  if target() == "html" {
+    html.div(class: "compiler-tree", html.frame(drawing))
+  } else {
+    drawing
+  }
+}
+#let draw-diagram = diagram
+#let diagram(..args) = html.div(class: "compiler-diagram", html.frame(draw-diagram(..args)))
+
+#let align(position, body) = html.elem("div", attrs: (
+  style: "text-align:" + repr(position),
+), body)
+#let grid(columns: 1, ..args) = {
+  let tracks = if type(columns) == int { (1fr,) * columns } else { columns }
+  let css-columns = tracks.map(track => "minmax(11em," + repr(track) + ")").join(" ")
+  html.elem("div", attrs: (
+    class: "compiler-grid",
+    style: "display:grid; gap:1em; overflow-x:auto; grid-template-columns:" + css-columns,
+  ), {
+    for cell in args.pos() {
+      html.elem("div", attrs: (style: "min-width:0; overflow-x:auto"), cell)
+    }
+  })
+}
+#let block(..args) = html.div(args.pos().last())
+#let showybox(title: none, header: none, footer: none, ..args) = eg(title, {
+  header
+  for body in args.pos() { body }
+  footer
+})
+#let stickybox(..args) = stick(args.pos().last())
+#let pagebreak() = none
+
+// Interpret the source algorithm's indent and dedent tokens after each line.
+#let i = metadata("compiler-indent")
+#let d = metadata("compiler-dedent")
+#let comment(body) = html.span(class: "compiler-algo-comment", [ ▷ #body])
+#let algo(title: none, parameters: (), ..args) = {
+  let body = args.pos().last()
+  let lines = ((),)
+  for token in body.at("children", default: (body,)) {
+    if token == linebreak() { lines.push(()) } else { lines.last().push(token) }
+  }
+  let depth = 0
+  html.div(class: "callout callout-algo", {
+    html.div(class: "callout-title", {
+      title
+      if parameters.len() > 0 { [ (#parameters.join([, ]))] }
+    })
+    html.ol(class: "compiler-algo-lines", {
+      for tokens in lines {
+        if tokens.all(t => t == [ ] or t == parbreak()) { continue }
+        let indent = depth
+        let line = {
+          for token in tokens {
+            if token == i { depth += 1 }
+            else if token == d { depth = calc.max(0, depth - 1) }
+            else { token }
+          }
+        }
+        html.elem("li", attrs: (style: "padding-inline-start:" + str(indent) + "em"), line)
+      }
+    })
+  })
+}
+#let sudo(title, parameters, code) = algo(title: title, parameters: if parameters == "" { () } else { (parameters,) }, code)
+
+= 2024 ZJU 编译原理课程笔记
+#set heading(offset: 1)
 
 = Intro
   == 什么是编译器(What is a Compiler)
@@ -14,11 +136,11 @@
     )
   == 如何学习 (How to Learn)
     === 理论部分
-      - Techniques
-      - Data Structures
-      - Algoirthms
-    === 实验部分
-      - 实现SysY Compiler
+      - Techniques 
+      - Data Structures 
+      - Algoirthms 
+    === 实验部分 
+      - 实现SysY Compiler 
       #stick(
         [参考书是虎书,使用Tiger语言,考试的时候要求能够读懂]
       )
@@ -27,9 +149,34 @@
       - 多个阶段使用多个接口进行连接,接口描述了多个阶段(接口)时间如何交换信息
       - 之所以将编译器划分为多个模块(阶段)是为了提高效率,也方便了模块的复用
     === 各个阶段(章节梗概)
+      #align(center, text(9pt)[
+        #set table(
+          stroke:none
+        )
+        #table(
+          columns:3,
+          [*Chapter*],[*Phase*],[*Description*],
+          table.hline(),
+          [2],[Lex],[*词法分析*,将源文件分解为words,或tokens],
+          [3],[Parse],[*语法分析*,分析程序的结构],
+          [4],[Parsing Actions],[构建每个结构的抽象语法树],
+          [5],[Semantic Analysis],[*语义分析*,进行类型检查(比如赋值),将值与定义联系起来],
+          [6],[Frame Layout],[*栈帧*,将函数参数/局部变量压入栈帧],
+          [7],[Translate],[*构建IR树*,这个树并不与任何源语言/目标语言相关],
+          [8],[Canonicalize],[将IR树转换为等价的形式],
+          [9],[Instruction Selection],[选择指令序列,优化代码],
+          [10],[Controlflow Analysis],[控制流分析,比如说函数调用],
+          [10],[Dataflow Analysis],[数据流分析,比如说c=a+b,分析a和c的数据流入了c中],
+          [11],[Register Allocation],[寄存器分配,将变量分配到寄存器中,寄存器分配中的优化:如果两个变量不同时活跃,就可以使用同一个寄存器存储,假如a之后不用到,就可以用同一个寄存器存储a和c],
+          [12],[Code Emission],[将临时名称替换为机器中的寄存器名称],
+          [13],[Garbage Collection],[回收不再需要的内存],
+          table.hline()
+        )
+      ])
+
 
 = Lexical Analysis 词法分析
-  == Overview
+  == Overview 
     === 编译过程
       - 首先分析源语言,将其分解,最后用另外一种方法将其重组
       - 在第一个分析阶段,又包含以下步骤:
@@ -44,8 +191,8 @@
       #note(
         [我们接下来使用形式化方法来研究]
       )
-  == 词元(Lexical Token)
-    === 概念
+  == 词元(Lexical Token) 
+    === 概念 
       #def(
         "token",
         [
@@ -73,29 +220,74 @@
           ```
         ]
       )
-      - 有些token与它的值相关,比如identifier和literal,保留词并不是identifier token
+      - 有些token与它的值相关,比如identifier和literal,保留词并不是identifier token 
       #def(
         "non-tokens",
         [
           - non-tokens并不会进入词法分析阶段,而是被编译器忽略掉,它们包括:
+          #align(center, text(9pt)[
+            #block(
+              stroke:black,
+              outset: 5pt,[
+              #set table(
+                stroke: none
+              )
+              #table(
+                columns:2,
+                [token类型],[举例],
+                table.hline(),
+                [comment],[`/*try again*/`],
+                [preprocessor directive],[`#include<stdio.h>`],
+                [preprocessor directive],[`#define NUMS 5, 6`],
+                [macro],[NUMS],
+                [blanks, tabs, and new-lines],[]
+              )]
+            )
+          ])
         ]
       )
-
+      
     === 词法规则
       - 我们知道了如何表示一个token,但是还是需要知道如何将输入的源语言转换为token流,这个任务由词法分析器实现
       - 想要实现一个词法分析器,就首先要明白转换的规则:
         + 使用自然语言描述,过于繁琐
         + 使用正则表达式描述词法规则,更加易读,还可以转为#red1([DFA])进行实现:
+      #align(center, text(10pt)[
+        使用自然语言描述的转换规则\
+        #sym.arrow.b (人工转换)\
+        Regular Expression\
+        #sym.arrow.b (转换规则)\
+        DFA\
+        #sym.arrow.b (DFA具体实现)\
+        Lexer
+      ])
 
-
-  == 正则表达式(Regular Expression)
+    
+  == 正则表达式(Regular Expression) 
     === 相关概念
       - 有关DFA和RE请见TCS的笔记
-
-#eg("Regular Expression由以下规则定义", [
-有自动机可以接受的语言是正则的
-])
-,
+      #showybox(
+        footer-style: (
+          sep-thickness: 0pt,
+          align: right,
+          color: black,
+        ),
+        frame: (
+            radius: 0pt,
+          ),
+        title: "Regular Expression由以下规则定义",
+        footer: [
+          有自动机可以接受的语言是正则的
+        ],
+        [
+          + Atomic：空串 #epsilon 对应语言 L(#epsilon) = #emptyset, 单个字符 a 对应语言 L(a) = {a}（最小单元)  
+          + Composite：$| \/dot \/*$ (|相当于#sym.union)
+            - Alternation: $ L(R_1 | R_2) = L(R_1) | L(R_2) $
+            - Concatenation: $ L(R_1 dot R_2) = L(R_1) dot L(R_2) $
+            - Repetitions: $ L(R_1^*) = (L(R_1))^* $
+          - 计算优先级：$star > dot > |$
+          - 所有的复杂的正则表达式都是通过组合这些基本元素得到的(Kleene Closure)
+        ],        
       )
       - 引入简写
         #def(
@@ -115,9 +307,24 @@
         #eg(
           "Token Example",
           [
+            #align(center, text(9pt)[
+            #set table(
+              stroke: none
+            )
+            #table(
+              columns:3,
+              [Token],[Regular Expression],[Description],
+              table.hline(),
+              [IF],[if],[if关键字],
+              [ID],[[a-z][a-z0-9]\*],[字母开头,字母或数字结尾],
+              [NUM],[[0-9]+],[整数],
+              [REAL],[([0-9]+"."[0-9]\*)|([0-9]\*"."[0-9]+)],[实数],
+              [\/\*Nothing\*\/],[("--"[a-z]\*"\n")|(""|"\n"|"\t")+],[识别注释(--开头,只包含a-z)/空白,并不报告],
+              [[error():]],[.],[报错],
+            )])
           ]
         )
-
+        
       #note(
         [
           - 我们的规则必须是完善的,这意味着我们的规则必须对所有的输入都能有所回应,并且对于同一个输入不能存在两个同时成立的输出
@@ -130,12 +337,12 @@
           "引入规则解决二义性问题",
           [
             #red1([最长匹配]):每次将输入中最长的,能够匹配以上规则的子串作为token,这样if9就会优先级比if高
-
+        
           ],[
             #red1([规则优先级]):对于每个子串,规定如果先匹配了IF,那就直接返回IF,不再匹配ID,这样"if"优先被视为保留词
           ]
         )
-
+        
   == 有限自动机(Finite automata)
     === 定义有限自动机 Finite automata
       #def(
@@ -147,7 +354,12 @@
           - s #sym.in K：初始状态
           - F #sym.subset.eq K：最终状态
           - δ：K x Σ -> k的转移函数（给定当前状态和输入，确定下一个状态）
-
+          #stickybox(
+              rotation: 3deg,
+              width: 17cm, text(10pt)[
+                初始状态和最终状态可以是同一个
+              ]
+          ) 
         ]
       )
       - 使用状态图表示自动机
@@ -160,22 +372,22 @@
       - 两个环的：最终状态(q2)
       - 箭头上的数字：表示转移条件(读到的字符)
       - 将多条有一个字符的边合并为一条有多个字符的边
-
-
+    
+  
     === 确定性有限自动机 DFA (Deterministic Finite Automata)
       + 特点:#red1("每一步的转移都是确定的")，执行逻辑：输入一个字符串，从初始状态，每次取出第一个字符，根据当前状态和字符查找转移函数，得到下一个状态，直到字符串为空
       + 表示当前*状态* *_configuration_*
         - C = (q,ω)，q为当前状态，ω为当前剩余的字符串
       + 表示状态的*_转移 Yield_*
         - 可一步转移到：yields in one step
-          - 记为$(q, omega) tack.r_M (q',omega'), "if" omega = a omega' "for" "some" a in Sigma and delta(q,a) = q' $
+          - 记为$(q, omega) tack.r_M (q',omega'), "if" omega = a omega' "for" "some" a in Sigma and delta(q,a) = q' $ 
           - 即从当前状态再读取一个字符，可以转移到下一个状态
         - 可转移到：yields
-          - 记为$(q, omega) tack.r_M^* (q',omega'), "if" (q, omega) = (q',omega) "or" (q,omega) tack.r_M (q_1,omega_1) tack.r_M (q_2,omega_2) ... tack.r_M (q',omega')$
+          - 记为$(q, omega) tack.r_M^* (q',omega'), "if" (q, omega) = (q',omega) "or" (q,omega) tack.r_M (q_1,omega_1) tack.r_M (q_2,omega_2) ... tack.r_M (q',omega')$ 
       + 自动机*_接受 Accepts_*字符串
-        - 当我们从初始状态s开始，经过由字符串#sym.omega 规定的转移路径，最终可能到达最终状态q，也可能到达非最终状态
+        - 当我们从初始状态s开始，经过由字符串#omega 规定的转移路径，最终可能到达最终状态q，也可能到达非最终状态
         - $M "accepts" omega in Sigma^* , "if "(s,omega) tack.r_M^* (q,e) "for some" q in F $
-        - 即可以从初始状态s经过由字符串#sym.omega 规定的转移路径，最终转到最终状态q，且剩余的字符串为空
+        - 即可以从初始状态s经过由字符串#omega 规定的转移路径，最终转到最终状态q，且剩余的字符串为空
         - 否则,如果没有边可以走,或者停在了non-final状态,则认为*_拒绝 Reject_*该字符串
       + 自动机对应的*语言*
         - $L(M) = {omega in Sigma^* : M "accepts" omega}$，也就是说，M accept L的条件有两个：
@@ -211,15 +423,52 @@
         - #blue1([通过新增一个状态0,我们解决了输入不合规的问题])
     === DFA解决最长匹配问题
       - 下面解决最长匹配问题:如何辨别"if8"和"if "?
-      - 使用两个变量:*_last final_*:记录目前遇到的最近的final state;*_Position of last final_*:记录遇到*_last final_*时字符在输入中的位置
+      - 使用两个变量:*_last final_*:记录目前遇到的最近的final state;*_Position of last final_*:记录遇到*_last final_*时字符在输入中的位置 
       - DFA运行中,我们即使遇到了final state也不停下,而是更新两个变量,直到遇到不匹配的字符(即进入了dead state,遇到了错误),那么回退到上一次匹配的地方(*_Position of last final_*),返回上一次匹配的结果(*_last final_*),继续运行
         #eg(
           "黑框内为当前读的字符,红框内为上一个final state",
           [
             #box(stroke:red,outset:5pt,[$a_j q a_(j+1)$])
+            #align(center, text(10pt)[
+              #set table(
+                stroke: none
+              )
+              #table(
+                columns:4,
+                [Last Final],[Current State],[Input],[Action],
+                table.hline(),
+                [0],[1],[if --not-a-com],[],
+                [2],[2],[#redb([i])f --not-a-com],[],
+                [3],[3],[i#redb([f]) --not-a-com],[],
+                [3],[0],[i#redb([f])#blkb([~])--not-a-com],[return IF,返回状态1],
+                table.hline(),
+                [0],[1],[i#blkb([f]) --not-a-com],[],
+                [12],[12],[if#redb([~])--not-a-com],[],
+                [12],[0],[if#redb([~])#blkb([-])-not-a-com],[匹配到空格,返回状态1],
+                table.hline(),
+                [0],[1],[if#redb([~])\-\-not-a-com],[],
+                [9],[9],[if #redb([-])-not-a-com],[],
+                [9],[10],[if #redb([-])#blkb([-])not-a-com],[],
+                [9],[10],[if #redb([-])-#blkb([n])ot-a-com],[],
+                [9],[10],[if #redb([-])-n#blkb([o])t-a-com],[],
+                [9],[10],[if #redb([-])-no#blkb([t])-a-com],[],
+                [9],[0],[if #redb([-])-not#blkb([-])a-com],[error,非法token"-"],
+              )
+            ])
           ]
         )
       - 正则表达式中存在空字符(e-transition),但是DFA中没有对应的状态,因此需要特殊处理,我们首先要引入NFA,然后通过最小化将其转为DFA,于是之前的转化图变为以下的样子:
+        #align(center, text(10pt)[
+          使用自然语言描述的转换规则\
+          #sym.arrow.b (人工转换)\
+          Regular Expression\
+          #sym.arrow.b (转换规则)\
+          #red1([NFA])\
+          #sym.arrow.b (NFA最小化)\
+          DFA\
+          #sym.arrow.b (DFA具体实现)\
+          Lexer
+        ])
   == 非确定性有限自动机(Non-Deterministic Finite Automata)
     === 概念:NFA
       + 特点:#red1("每一步的转移可能不确定")，即使得到了当前状态和下一个接收的symbol，也不一定能确定下一个状态
@@ -228,8 +477,8 @@
         - 因此,我们不使用函数#sym.delta\而是大写的#sym.Delta\来表示状态的转移,这种转移不是一个函数而是一个关系，称为transation relation：
           $ Delta subset.eq K times (Σ union e) times K $
         - 上式中读入的字符可以是空字符e,意味着可以有 e-transition，即不消耗字符的转移
-
-      ["一种理解方式：NFA 可以猜测该往哪里转移，且总能猜对,NFA只是纯数学的定义，但是不妨碍我们理解其概念，比如使用并行的思想来理解NFA的概念。 "]
+      
+      #stickybox(rotation: 3deg,width: 17cm)["一种理解方式：NFA 可以猜测该往哪里转移，且总能猜对,NFA只是纯数学的定义，但是不妨碍我们理解其概念，比如使用并行的思想来理解NFA的概念。 "]
     === 将正则表达式转为NFA
       - 正则表达式由各种字符和操作符构成,而NFA由状态和转移边构成,我们厘清两者之间的关系,以及状态图的操作规则:
         #figure(
@@ -241,7 +490,7 @@
           caption: "上图展示了4个rule合并后对应的NFA,每个NFA的tail合并入一个新的start state",
           image("img/NFACombined.png")
         )
-    === NFA转DFA
+    === NFA转DFA 
       - 在计算理论中,我们已经学会通过等价状态来将NFA转为DFA,具体过程如下:
         #eg(
           "NFA转DFA(TCS中的方法)",
@@ -268,22 +517,33 @@
               - *S:初始状态*
               - *edge(s,#sym.epsilon)*:NFA状态s通过e-transition能够到达的状态集合(为了减少搜索的开销,可以事先计算所有NFA状态接收任意字符能够达到的状态集合,那么实际算法中查表edge(s,c)即可)
               - *T*:S的e-closure
-                #algo(title: [                    // note that title and parameters
+                #algo(
+                  title: [                    // note that title and parameters
+                    #set text(size: 10pt)     // can be content
                     #emph("Algorithm:计算S的闭包")
-                  ], [
-
+                  ],
+                  parameters: ([#math.italic("S")],),
+                  comment-prefix: [#sym.triangle.stroked.r ],
+                  comment-styles: (fill: rgb(100%, 0%, 0%)),
+                  indent-size: 15pt,
+                  indent-guides: 1pt + gray,
+                  row-gutter: 5pt,
+                  column-gutter: 5pt,
+                  inset: 5pt,
+                  stroke: 1pt + black,
+                  fill: none,
+                )[
                   T #sym.arrow.l S\
-                  repeat \
+                  repeat #i\
                     T\` #sym.arrow.l T\
-                    T \<- T\` #sym.union ($union_(s in T`)$edge(T,#sym.epsilon))\
+                    T \<- T\` #sym.union ($union_(s in T`)$edge(T,#sym.epsilon))#d\
                   until T = T\`
-
-])
+                ]
               - 这种算法类似于一个DFS/BFS遍历，将所有能不消耗字符串到达的状态都加入到T中
                 #stick(
                   [由于只有有限个NFA状态,所以也只会有有限多个DFA状态,以上的算法一定能够停止]
                 )
-
+              
             + 计算获取接收某个字符后的状态:
               - *d*:当前的DFA状态,包含数个NFA状态
               - *c*:读到的字符
@@ -291,40 +551,53 @@
               $ "DFAedge"(d,c) = "closure"(union_(s in d) "edge"(s,c)) $
               - (1)动态遍历DFA状态中的所有NFA状态s,(2)计算其接收c后可能到达的NFA状态集合的闭包,(3)再合并所有状态,得到DFA状态d的接收c后可能到达的状态集合
             + 连续接收字符的过程
-              #algo(title: [                    // note that title and parameters
+              #algo(
+                title: [                    // note that title and parameters
+                  #set text(size: 10pt)     // can be content
                   #emph("Algorithm:连续接收字符")
-                ], [
-
-                d #sym.arrow.l closure({$s_1$}) \
-                for i from 1 to k do \
-                  d #sym.arrow.l DFAedge(d,$c_i$) \
-
-
-])
+                ],
+                parameters: ([#math.italic("假设初始状态是s1,读取的字符串为c1...ck")],),
+                comment-prefix: [#sym.triangle.stroked.r ],
+                comment-styles: (fill: rgb(100%, 0%, 0%)),
+                indent-size: 15pt,
+                indent-guides: 1pt + gray,
+                row-gutter: 5pt,
+                column-gutter: 5pt,
+                inset: 5pt,
+                stroke: 1pt + black,
+                fill: none,
+              )[
+                d #sym.arrow.l closure({$s_1$}) #comment[代表了初始的DFA状态]\
+                for i from 1 to k do #i\
+                  d #sym.arrow.l DFAedge(d,$c_i$) #d\
+                
+              ]
               - 每一次做这种赋值,就代表了将DFAedge(d,$c_i$)作为一个新的DFA状态加入到d中,同时标记一条新的标签为c_i的边
           ]
         )
-
+     
       - 使用伪代码表示构建过程:
         + *_states[]_*用于存储DFA的状态,下标为DFA状态编号,元素为DFA状态(NFA状态的集合)
         + *_trans[][]_*用于存储DFA的转移边,下标为DFA状态的编号+字符,元素为DFA状态的编号
         + *_p_*:当前的DFA状态的下标,用于计数可达状态的数量
-        #sudo("Algorithm:构建过程", "G", [
-
-            states[0] #sym.arrow.l {};\
+        #sudo(
+          "Algorithm:构建过程",
+          "G",
+          [
+            states[0] #sym.arrow.l {};\ 
             states[1] #sym.arrow.l closure({s1 })\
             p #sym.arrow.l 1; j #sym.arrow.l 0\
-            while j ≤ p \
-              foreach c ∈ \$ \
-                e #sym.arrow.l DFAedge(states[j], c)  \
-                if e = states[i] for some i ≤ p   \
-                  then  trans[ j, c] #sym.arrow.l i   \
-                else  p #sym.arrow.l p + 1   \
+            while j ≤ p #i\
+              foreach c ∈ \$ #i\
+                e #sym.arrow.l DFAedge(states[j], c) #comment[对于每一个字符,计算对应的下一个DFA状态] \
+                if e = states[i] for some i ≤ p  #comment[重复了,说明已存在该状态] #i\
+                  then  trans[ j, c] #sym.arrow.l i  #comment[记录转移边] #d\
+                else  p #sym.arrow.l p + 1  #comment[新状态,加入状态集,记录转移边] #i\
                       states[ p] #sym.arrow.l e\
-                      trans[ j, c] #sym.arrow.l p  \
+                      trans[ j, c] #sym.arrow.l p #d #d\
               j #sym.arrow.l j + 1
-
-])
+          ]
+        )
       #note(
         [如果DFA包含一个及以上的NFA终止状态,那么我们认为该DFA到达终止状态,到达最终状态时,这个DFA中可能包含多个NFA状态,此时我们根据优先级确定输出的token类型]
       )
@@ -389,21 +662,23 @@
           + *inductive step*:对于两个可区分状态s和t,如果它们接受同一个字符a,得到两个状态s‘和t‘,那么s和t也是可区分的
           + 就这样,我们能够将所有可区分的状态分组,组内的状态都是等价的,最后每一组选出一个代表,重建DFA
         - 伪代码:
-          #sudo("Algorithm:DFA最小化", "∏", [
-
+          #sudo(
+            "Algorithm:DFA最小化",
+            "∏",
+            [
               let ∏new = ∏\
-              for each group G in ∏:\
-                partition G into subgroups such that:\
+              for each group G in ∏:#i\ 
+                partition G into subgroups such that:#i\
                   two states s and t are in the same subgroup iff:\
-                  for all input symbols a, states s and t have transitions on a to states in the same group of ∏ \
+                  for all input symbols a, states s and t have transitions on a to states in the same group of ∏ #d\
                 replace G in ∏new by the set of all subgroups formed\
-                If ∏new = ∏:\
+                If ∏new = ∏:#i\
                   ∏final = ∏\
-                  break\
-                else \
+                  break#d\
+                else #i\
                   ∏ = ∏new
-
-])
+            ]
+          )
           - 简而言之,对于每一个group,对于每个字符输入,检查其中每一个状态的跳转,如果跳转到不同的group就说明group中出了“叛徒”,有状态是非等价的
           - 最后,从∏final的每个group中选择一个代表,重构DFA
       #eg(
@@ -431,6 +706,62 @@
 
     === 代码分析
       - 假设待解析的正则表达式存储在为a.l文件中
+      #align(center, text(9pt)[
+          #set table(
+            fill: (x, y) =>
+              if y == 0 {
+                gray.lighten(40%)
+              },
+            align: left,stroke: none
+          )
+            #table(
+              columns: (1fr, 2fr),
+              [*代码*],[*解释*],
+              [
+                ```c 
+                %{
+                #include <stdlib.h>
+                #include <stdio.h>
+                int count = 0;
+                %}
+                digit [0-9]
+                number {digit}+
+                ```
+              ],[
+                1. The first section: *definitions*
+                  - The definition section occurs before the first %%.
+                  - Between the %{...%}: includes and declarations that may be used by the C code in the remainder of the file
+                  - After %{...%}: regular-expression abbreviations and state declarations.
+              ],[
+                ```c
+                %%
+                { number } { int n = atoi (yytext);
+                printf(“%x”, n);
+                if (n > 9) count ++; }
+                %% 
+                ```
+              ],[
+                2. The second section: rules
+                  - A rule contains a regular expression and an action.
+                  - The actions are fragments of ordinary C code.
+                  - When a regular expressions is matched, the corresponding action will be executed.
+                  - yytext: the string matched by the RE
+                  - yyleng: the length of the matched string
+              ],[
+                ```c
+                main( )
+                { yylex ();
+                fprintf(stdeer, “number of
+                replacements = %d”, count);
+                return 0;
+                }
+                ```
+              ],[
+                3. The third section: auxiliary routines
+                  - Routines are called in the second section and not defined elsewhere.
+              ]
+            )
+      ])
 
 = Parsing 语法分析
   == Overview
@@ -449,7 +780,7 @@
     === 构造语法分析器
       - 描述语法:上下文无关文法(context-free grammar, CFG)
       - 构造基于自顶向下(Top-down)/自底向上(Bottom-up)分析的语法分析器
-  == 上下文无关文法(Context-free grammar)
+  == 上下文无关文法(Context-free grammar) 
     === 概念
       - Parser接收lexer生成的token流,然而并非所有的token都是程序的一部分,首先Parser需要区分#red1([*合法和非法的程序*])
       - 正则语言是最弱的形式化语言,正则语言无法识别递归结构,然而递归结构在编程语言中非常常见,我们就需要更加强大的语言描述程序的结构
@@ -465,20 +796,31 @@
             - S -> (S)
             - S -> ε
           - 方便起见，更多使用箭头来表示关系,比如$S arrow.r a S b$
-        ],
+        ],        
       )
       - 一步(derive in one step):$"for any" x,y,u in V^*  ,"for any" A in V -Sigma,x A y arrow x u y "if"(A,u) in R$
-      - 多步：(derive in multiple steps):$"for any" omega, u in V^* , omega arrow^* u "if" omega = u "or" omega arrow ... arrow u$
-      - $G "generates" omega in Sigma^* "if" S arrow^* omega$
-
-#eg("Context-free Language", [
-- grammar G 生成的语言$L(G)={omega in Sigma^* : G "generates" omega}$
+      - 多步：(derive in multiple steps):$"for any" omega, u in V^* , omega arrow^* u "if" omega = u "or" omega arrow ... arrow u$ 
+      - $G "generates" omega in Sigma^* "if" S arrow^* omega$ 
+      #showybox(
+        footer-style: (
+          sep-thickness: 0pt,
+          align: right,
+          color: black,
+        ),
+        frame: (
+            radius: 0pt,
+          ),
+        title: "Context-free Language",        
+        [
+          - grammar G 生成的语言$L(G)={omega in Sigma^* : G "generates" omega}$
           - 同样也可以说G generates L(G)
-
-- CFG生成的语言之所以称为上下文无关语言，是因为在替换时只需要关心左边，不用关心其上下文
-          - 如果生成规则右边没有终止符号,这就意味着#red1([字符串的生成永远不会停止]),对应的L = #sym.emptyset
-])
-
+        ],
+        footer:
+        [
+          - CFG生成的语言之所以称为上下文无关语言，是因为在替换时只需要关心左边，不用关心其上下文
+          - 如果生成规则右边没有终止符号,这就意味着#red1([字符串的生成永远不会停止]),对应的L = #emptyset
+        ]
+      )
     === 语法分析器的生成规则
       - 为了判定字符串的合法性,我们引入推导*_Derivation_*的概念
       #def(
@@ -500,7 +842,7 @@
           5. E -> id
           6. E -> num
           7. E -> (E)
-
+          
         ]
       )
       - 使用分析树表示推导过程
@@ -514,7 +856,7 @@
               - #red1([An in-order traversal of the leaves is the original input]),可以用于恢复原始的输入字符串
               - The parse tree shows the association of operations, the input string does not.
             ]
-          )
+          )   
         - 正如词法规则的二义性,当对于某个字符串,parse tree有两种生成方式时，我们说这个grammar是*_ambiguous_*有歧义(二义)的，比如 $a times a + a$，可以先乘后加，也可以先加后乘,对应两种结构的parse tree
           #note(
             [
@@ -526,13 +868,23 @@
           [
             #align(center)[
               先加后乘
-            [图表占位]
+            #tree(
+              [$E=2a^2$],
+              [#tree([$E$],[$a$])],
+              [$times$],
+              [#tree([$E$],[#tree([$E$],[$a$])],[+],[#tree([$E$],[$a$])])],
+            )
             ]
           ],
           [
             #align(center)[
               先乘后加
-            [图表占位]
+            #tree(
+              [$E=a+a^2$],
+              [#tree([$E$],[$a$])],
+              [$+$],
+              [#tree([$E$],[#tree([$E$],[$a$])],[$times$],[#tree([$E$],[$a$])])],
+            )
             ]
           ]
         )
@@ -556,7 +908,7 @@
             6. E -> num
             7. E -> (E)
             ],
-            [1. E -> E + T
+            [1. E -> E + T 
             2. E -> E - T
             3. E -> T
             4. T -> T \* F
@@ -569,7 +921,58 @@
           )
           - 引入了T(term),只有加法全部产生了才会乘法产生
           - 同理,引入了F(factor),只有乘法全部产生了才会有id和num产生
-          - 对应的parse tree:\ \ \
+          - 对应的parse tree:\ \ \ 
+            #align(center, text(8pt)[
+            #tree(
+              "E",
+              [
+                #tree(
+                  "E",
+                  [
+                    #tree(
+                      "T(不包含加减法)",
+                      [
+                        #tree(
+                          "T",
+                          [
+                            #tree(
+                              "F(不包含乘除法)",
+                              [
+                                a
+                              ]
+                            )
+                          ]
+                        )
+                      ],[
+                        #sym.times
+                      ],[
+                        #tree(
+                          "F",
+                          [
+                            a
+                          ]
+                        )
+                      ]
+                    )
+                  ]
+                )
+              ],[
+                \+
+              ],[
+                #tree(
+                  "T",
+                  [
+                    #tree(
+                      "F",
+                      [
+                        a
+                      ]
+                    )
+                  ]
+                )
+              ]
+            )
+            ])
 
         ]
       )
@@ -581,7 +984,7 @@
   == 文件结束符(EOF)
     - \$称为文件结束符,它是所有输入的最后一个符号
     - 新增规则:E -> E\$
-
+  
   #sum(
     [
       光知道语法规则是不够的,为了获得*Parse Tree*,我们还需要能够根据(语法规则+输入串)构建*Parse Tree*的算法(机器),即*Parser*:
@@ -593,7 +996,7 @@
       - 一般手工生成LL grammar,机器生成LR grammar(相关概念见后)
     ]
   )
-  == 从上到下分析(Top-Down Parsing)
+  == 从上到下分析(Top-Down Parsing) 
       \ #stick(
         [
           Top-Down Parsing的过程就是为输入寻找最左推导的过程
@@ -616,7 +1019,12 @@
             + 读到print,选第3条
             + 读到num,选第6条
             + 读到end,选第4条
-            [图表占位]
+            #tree(
+              "S",
+              ["begin"],
+              [#tree("S",["print"],[#tree("E",["num=num"])])],
+              [#tree("L",["end"])]
+            )
         ]
       )
     === 递归下降分析(Recursive-descent parsing)
@@ -638,7 +1046,7 @@
                   switch(tok) { // 读入token的类型
                     case END: eat(END); break; // 读入终结符
                     case SEMI: eat(SEMI); S(); L(); break; // 读入分号, 递归调用S, 再递归调用L
-                    default: error();
+                    default: error(); 
                   }
                 }
               ```
@@ -649,33 +1057,33 @@
           "递归下降分析",
           [
             + Represent the token
-              - 具体来说,就是枚举(enum) token: {IF, THEN, ELSE, BEGIN, END, PRINT, SEMI,
+              - 具体来说,就是枚举(enum) token: {IF, THEN, ELSE, BEGIN, END, PRINT, SEMI, 
               NUM, EQ};
             + 为读取和识别token构造辅助函数
               ```c
               // call lexer
               extern enum token getToken(void);
               // store the next token
-              enum token tok;
-              void advance() {tok=getToken();}
+              enum token tok; 
+              void advance() {tok=getToken();} 
               // consume the next token and get the new one
               void eat(enum token t) {if (tok==t) advance(); else  error();}
               ```
-            + 为每个非终结符构造函数
+            + 为每个非终结符构造函数 
               ```c
               void S(void) {
-                switch(tok) {
-                  case IF: eat(IF); E(); eat(THEN); S(); eat(ELSE); S(); break;
-                  case BEGIN: eat(BEGIN); S(); L(); break;
-                  case PRINT: eat(PRINT); E(); break;
-                  default: error();
+                switch(tok) { 
+                  case IF: eat(IF); E(); eat(THEN); S(); eat(ELSE); S(); break; 
+                  case BEGIN: eat(BEGIN); S(); L(); break; 
+                  case PRINT: eat(PRINT); E(); break; 
+                  default: error(); 
                 }
               }
               void L(void) {
-                switch(tok) {
+                switch(tok) { 
                 case END: eat(END); break;
                 case SEMI: eat(SEMI); S(); L(); break;
-                default: error();
+                default: error(); 
                 }
               }
               void E(void) { eat(NUM); eat(EQ); eat(NUM); }
@@ -692,7 +1100,7 @@
         - 代价太高,在产品级的编译器中很少使用
       - 另一种就是接下来要介绍的预测分析
     === 预测分析(Predictive Parsing)
-      - 核心思想:在递归下降分析的基础上,读取token时额外向前读取k个token
+      - 核心思想:在递归下降分析的基础上,读取token时额外向前读取k个token  
       #def(
         "Predictive Parsing(LL(k) parsing)",
         [
@@ -709,20 +1117,20 @@
           #def(
             "First() and Follow() set",
             [
-              - #sym.gamma,#sym.beta,#sym.sigma:a string of terminal and nonterminal symbols
+              - #gamma,#beta,#sigma:a string of terminal and nonterminal symbols
               - t:a terminal symbol
               - X:a non-terminal symbol
               - S:the start symbol
-              - FIRST(#sym.gamma):if #sym.gamma ->\* t#sym.beta,then t ∈ First(#sym.gamma)
-                -  #sym.gamma 可以生成一个由t开始的字符串
-                -  FIRST(#sym.gamma) 是所有这样的t的集合
-              - Follow(X):if S->\* #sym.beta Xt #sym.sigma,then t ∈ Follow(X)
+              - FIRST(#gamma):if #gamma ->\* t#beta,then t ∈ First(#gamma)
+                -  #gamma 可以生成一个由t开始的字符串
+                -  FIRST(#gamma) 是所有这样的t的集合
+              - Follow(X):if S->\* #beta Xt #sigma,then t ∈ Follow(X)
                 -  从起始符号开始,如果能够生成一个字符串,其中t紧跟着X,则t属于Follow(X)
                 -  Follow(X) 是所有这样的t的集合
               #lemma(
                 "推论",
                 [
-                  - 很明显,If the derivation contains XYZt where Y and Z both can derive #sym.epsilon, t ∈Follow(X)
+                  - 很明显,If the derivation contains XYZt where Y and Z both can derive #epsilon, t ∈Follow(X)
                 ],
                 [
                   - 这就意味着,计算Follow(X)的时候,我们还要查看后续的非终结符是否可以生成空串
@@ -739,7 +1147,7 @@
                 + 如果X为终结符,则First(X)={X}
                 + 如果X为非终结符,则First(X)首先初始化为空集
               - *_inductive step_*:
-                + 如果X -> Y1 Y2... Yn,则First(X) = First(X) ∪ First(Y1 Y2... Yn) = First(X) ∪ F1 ∪ F2... ∪ Fn,其中
+                + 如果X -> Y1 Y2... Yn,则First(X) = First(X) ∪ First(Y1 Y2... Yn) = First(X) ∪ F1 ∪ F2... ∪ Fn,其中 
                   - F1 = First(Y1)
                   - F2 = First(Y2) if Y1 ->\* ε Otherwise, F2 = ∅
                   - F3 = First(Y3) if Y1Y2 ->\* ε Otherwise, F3 = ∅
@@ -753,30 +1161,31 @@
               - *_Base case_*:
                 -  初始化Follow(X)={}
               - *_Inductive step_*:
-                -  For any strings #sym.alpha , #sym.beta , if Y -> #sym.alpha\X#sym.beta , then Follow(X) = Follow(X) ∪ First(#sym.beta\),这一步需要我们检查产生式的右边部分
-                -  For any strings #sym.alpha , #sym.beta , if Y -> #sym.alpha\X#sym.beta and #sym.beta -> #sym.epsilon, Follow(X) = Follow(X) ∪ Follow(Y),同样,如果X后面的符号可以生成空串,就要查看生成式左边(LHS)的Follow()了
+                -  For any strings #alpha , #beta , if Y -> #alpha\X#beta , then Follow(X) = Follow(X) ∪ First(#beta\),这一步需要我们检查产生式的右边部分
+                -  For any strings #alpha , #beta , if Y -> #alpha\X#beta and #beta -> #epsilon, Follow(X) = Follow(X) ∪ Follow(Y),同样,如果X后面的符号可以生成空串,就要查看生成式左边(LHS)的Follow()了
             ]
           )
         - 从上面可以看出,知道一个非终结符是否能够产生空串十分重要,为了判定,我们引入新的概念:
           #def(
             "Nullable Symbols",
             [
-              - Nullable(X)=True if X->#sym.epsilon
+              - Nullable(X)=True if X->#epsilon
               - 使用迭代算法获得Nullable(X):
-                #sudo("获得Nullable", "X", [
-
-                    for each symbol X:\
-                      Nullable(x)=False \
-                    repeat \
-                      for each productionX->Y1Y2...Yk: \
-                        if Nullable(Yi)=True for 1<=i<=k: \
-                          Nullable(X)=True   \
+                #sudo(
+                  "获得Nullable",
+                  "X",[
+                    for each symbol X:#i\
+                      Nullable(x)=False #d\
+                    repeat #i\
+                      for each productionX->Y1Y2...Yk: #i\
+                        if Nullable(Yi)=True for 1<=i<=k: #i\
+                          Nullable(X)=True #d #d #d\
                     until Nullable did not change in this iteration
-
-])
+                  ]
+                )
               - 以上的算法一定可停机,因为单调有上界
             ]
-          )
+          )  
         - 伪代码:
           #theo(
             "伪代码",
@@ -784,27 +1193,28 @@
               下面是PPT中获得First/Follow/Nullable的算法,这是一个3个set一起算的算法,实际上我们会按照Nullable->First->Follow的顺序分开计算:
             ],
             [
-              #sudo("计算First/Follow/Nullable", "X", [
-
+              #sudo(
+                "计算First/Follow/Nullable",
+                "X",[
                   Initialize FIRST and FOLLOW to all empty sets, and nullable to all false. \
-                  for each terminal symbol Z \
-                    FIRST[Z]←{Z} \
-                  repeat \
-                    for each production X →Y1 Y2 ···Yk: \
-                      for each i from 1 to k, each  j from i +1 to k: \
-                        if all the Yi are nullable \
-                          then nullable[X]←true \
-                        if Y1 ···Yi−1 are all nullable \
-                          then FIRST[X]←FIRST[X] ∪ FIRST[Yi] \
-                        if Yi+1 ···Yk are all nullable \
-                          then FOLLOW[Yi]←FOLLOW[Yi] ∪ FOLLOW[X] \
-                        if Yi+1 ···Yj−1 are all nullable \
-                          then FOLLOW[Yi ]←FOLLOW[Yi] ∪ FIRST[Yj ]   \
+                  for each terminal symbol Z #i\
+                    FIRST[Z]←{Z} #d\
+                  repeat #i\
+                    for each production X →Y1 Y2 ···Yk: #i\
+                      for each i from 1 to k, each  j from i +1 to k: #i\
+                        if all the Yi are nullable #i\
+                          then nullable[X]←true #d\
+                        if Y1 ···Yi−1 are all nullable #i\
+                          then FIRST[X]←FIRST[X] ∪ FIRST[Yi] #d\
+                        if Yi+1 ···Yk are all nullable #i\
+                          then FOLLOW[Yi]←FOLLOW[Yi] ∪ FOLLOW[X] #d\
+                        if Yi+1 ···Yj−1 are all nullable #i\
+                          then FOLLOW[Yi ]←FOLLOW[Yi] ∪ FIRST[Yj ] #d #d #d\
                   until FIRST, FOLLOW, and nullable did not change in this iteration
-
-])
+                ]
+              )
             ]
-          )
+          ) 
         - 下面用一个具体的例子来说明获得First(X)和Follow(X)的过程:
           #eg(
             "获得First(X)和Follow(X)的过程",
@@ -813,7 +1223,7 @@
                 + Z ->  X Y Z
                 + Z ->  d
                 + Y ->  c
-                + Y ->
+                + Y -> 
                 + X ->  a
                 + X ->  Y
               - 获取NUllable(X):
@@ -821,8 +1231,8 @@
                   stroke: black,
                   outset: 5pt,
                   [
-                    + 第一次遍历:Y可空
-                    + 第二次遍历:X可空
+                    + 第一次遍历:Y可空 
+                    + 第二次遍历:X可空 
                     + 第三次遍历:没有变化
                     - 确定了Nullable(X):
                       #table(
@@ -841,7 +1251,7 @@
                   [
                     + 观察Z的First:
                       - 很明显,Z的First包含d
-                      - 检查X,X的First包含a,X->Y,Y可空,需要检查Y
+                      - 检查X,X的First包含a,X->Y,Y可空,需要检查Y 
                       - 检查Y,Y的First包含c,Y可空,需要检查Z,但是没有意义了
                     + XY的First都已经确定
                     - 于是我们确定了First:
@@ -852,7 +1262,7 @@
                         [Y],[True],[{c}],[],
                         [X],[True],[{a,c}],[],
                       )
-                    #stick(
+                    #stick( 
                       [First内部产生的,因此我们需要观察的是生成式左边,而Follow是外部的,因此需要观察生成式右边]
                     )
                   ]
@@ -880,9 +1290,9 @@
             ]
           )
       + *第二步*:确定选择产生式的条件:
-        - 对于某个非终结符X,如果它的某个产生式X->#sym.gamma 满足一下任意一条,那么就可以选择该产生式:
-          + 下一个token在First(#sym.gamma)中
-          + 下一个token在Follow(X)中,并且#sym.gamma ->\* #sym.epsilon
+        - 对于某个非终结符X,如果它的某个产生式X->#gamma 满足一下任意一条,那么就可以选择该产生式:
+          + 下一个token在First(#gamma)中
+          + 下一个token在Follow(X)中,并且#gamma ->\* #epsilon
         - 在前面的例子中,我们已经得到了下表:
           #table(
             columns: 4,
@@ -895,7 +1305,7 @@
           + Z ->  X Y Z
           + Z ->  d
           + Y ->  c
-          + Y ->
+          + Y -> 
           + X ->  a
           + X ->  Y
         - 下面开始检查:
@@ -910,7 +1320,7 @@
               + 读到d
                 + 选择Z -> X Y Z,First(XYZ)={d,a,c},因此可以选择该产生式
                 + 选择Z -> d,First(d)={d},因此可以选择
-              + 读到c
+              + 读到c 
                 + 选择Z -> X Y Z,First(XYZ)={d,a,c},因此可以选择该产生式
                 + 选择Z -> d,First(d)={d},忽略
             + 对于Y:
@@ -937,6 +1347,13 @@
       + *第三步*:获得Parsing table
         - 基于上面得到的规律,我们可以构造一张表,用于描述当前非终结符在读取到下一个token时的选择:
         #align(center,[
+          #set table(
+            fill: (x, y) =>
+              if y == 0 {
+                gray.lighten(40%)
+              },
+            align: horizon,stroke: black,
+          )
           #table(
             columns: 4,
             [],[a],[c],[d],
@@ -972,7 +1389,7 @@
               + 因此 First(E) = First(E+T)
               + E -> T:First(T) ⊆First(T)
             - 因此if a ∈ First(T), then a ∈ First(E) and a ∈ First(E+T),读到a的时候,规约E既可以选择E->E+T,也可以选择E->T,因此会导致冲突
-          ]
+          ]  
         )
         - 总而言之,Top-down parsing 无法解决左递归问题,如果想要消除左递归,可以通过以下方法重写:
         #def(
@@ -1006,23 +1423,23 @@
               [
                 #align(
                   center,
-                  [\
+                  [\ 
                     A -> A a\
-                    A -> #sym.beta\
+                    A -> #beta\
                   ]
                 )
               ],[
                 #align(
                   center,
-                  [\
+                  [\ 
                     #sym.arrow.double
                   ]
                 )
               ],[
                 #align(
                   center,
-                  [\
-                    A -> #sym.beta A'\
+                  [\ 
+                    A -> #beta A'\
                     A' -> a A'\
                     A' -> ε
                   ]
@@ -1061,7 +1478,7 @@
                   center,
                   [
                     S -> if E then S X\
-                    X -> #sym.epsilon\
+                    X -> #epsilon\
                     X -> else S
                   ]
                 )
@@ -1069,16 +1486,16 @@
               [
                 #align(
                   center,
-                  [\
-                    A -> #sym.alpha #sym.beta\
-                    A -> #sym.alpha #sym.gamma\
-                    A -> #sym.alpha
+                  [\ 
+                    A -> #alpha #beta\
+                    A -> #alpha #gamma\
+                    A -> #alpha 
                   ]
-                )
+                )   
               ],[
                 #align(
                   center,
-                  [\
+                  [\ 
                     #sym.arrow.double\
                     将前面的部分提取出来,作为一个非终结符,将后半部分作为另一个非终结符
                   ]
@@ -1086,9 +1503,9 @@
               ],[
                 #align(
                   center,
-                  [\
-                    A -> #sym.alpha A'\
-                    A' -> #sym.beta |#sym.gamma| #sym.epsilon\
+                  [\ 
+                    A -> #alpha A'\
+                    A' -> #beta |#gamma| #epsilon\
                   ]
                   )
               ]
@@ -1098,7 +1515,7 @@
       - 错误:体现为空白的entry
       - 下面是几种出错时的应对策略:
         + 打印错误信息,插入想要的token直接返回(将其当作已经匹配了),问题在于可能无法停机
-        + 替换token
+        + 替换token 
         + 删除之后的token,直到匹配到一个可接受的token
     #sum(
       [
@@ -1117,9 +1534,9 @@
           - *_LR(k)_*(*_L_*\eft-to-right parse + *_R_*\ightmost derivation + *_k_*-token lookahead) parsing:LR语法的子集,识别的时候向前看k个token
           - *_LR(k) parsing_*的强大之处在于,将选择产生式的时机推迟到所有右边对应的input token都被看到的时候
           - *_LALR parsing_*:LR(k) parsing的变体,大多数使用的parser(Yacc,bison)都是基于该算法的变体
-        ]
+        ] 
       )
-    === 从一个例子出发
+    === 从一个例子出发  
       #eg(
         "LR(1) Parsing",
         [
@@ -1127,7 +1544,7 @@
             + E -> T + E
             + E -> T
             + T -> int \* T
-            + T -> int
+            + T -> int  
           - 输入串: int \* int + int
           - Top-down parsing:
             #grid(
@@ -1146,7 +1563,26 @@
                   ]
                 )],
               [
-                [图表占位]
+                #tree(
+                  "E",
+                  [#tree(
+                    "T",
+                    [int],
+                    [\*],
+                    [#tree(
+                      "T",
+                      [int]
+                    )]
+                  )],
+                  [+],
+                  [#tree(
+                    "E",
+                    [#tree(
+                      "T",
+                      [int]
+                    )]
+                  )]
+                )
               ]
             )
           - 与Top-down parsing这样将起始符号展开(derive)的过程不同,Bottom-up parsing是将原来的字符串不断收缩(reduce)为起始符号的过程
@@ -1197,6 +1633,14 @@
       #align(
         center,
         [
+          #set table(
+            fill: (x, y) =>
+              if y == 0 {
+                gray.lighten(40%)
+              },
+            stroke:none,
+            align:left,
+          )
           #table(
             columns: 3,
             table.vline(),[Stack "Parse State"],table.vline(),[Input],table.vline(),[说明],table.vline(),
@@ -1243,8 +1687,8 @@
           "使用状态图表示Parser的状态转移",
           [
             - 包含以下内容:
-              + 状态:使用方框框住,内容为LR(0)item,代表当前的一个状态,使用记号A->#sym.alpha.#sym.beta 表示,前半部分是已经处理的,后半部分是期望读取的
-                - *注意*,A->#sym.alpha#sym.beta\是一条产生式
+              + 状态:使用方框框住,内容为LR(0)item,代表当前的一个状态,使用记号A->#alpha.#beta 表示,前半部分是已经处理的,后半部分是期望读取的
+                - *注意*,A->#alpha#beta\是一条产生式
               + 初始状态:*S'->.S\$*
               + 箭头:表示当前状态读取一个字符后转移到下一个状态
             - 通过以上的方法,我们能够从CFG构造出一个NFA,并将其转为DFA,从而得到一个状态图
@@ -1276,7 +1720,7 @@
                   //待完善
                 ]
               )
-
+              
             - 这样我们得到了一个NFA,既可以使用传统手段将其转为DFA,也可以一次性将DFA画出来:
             - 从第一项开始,在脑子里做epsilon-closure,可以直接写出项集
             #figure(
@@ -1294,36 +1738,43 @@
               + *_X_*:a symbol (terminal or non-terminal)
               + *_T_*:the set of states
               + *_E_*:the set of (shift or goto) edges
-            - 计算闭包:
-              #sudo("Closure", "I", [
-
-                  repeat \
-                    for any item A → α.Xβ in I \
-                      for any production X → γ \
-                        I ← I ∪ {X → .γ}   \
+            - 计算闭包: 
+              #sudo(
+                "Closure",
+                "I",
+                [
+                  repeat #i\
+                    for any item A → α.Xβ in I #i\         
+                      for any production X → γ #i\
+                        I ← I ∪ {X → .γ} #d #d #d\
                   until I does not change. \
                   return I
-
-])
+                ]
+              )
             - 当前状态为I,下一个是X,计算下一个状态,即Goto(I, X)
-                #sudo("Goto", "I, X", [
-
-                    J ← #sym.emptyset \
-                    for any item A → α.Xβ in I \
-                      add A → αX.β to J \
-                    return Closure(J)
-
-])
+                #sudo(
+                  "Goto",
+                  "I, X",
+                  [
+                    J ← #emptyset \
+                    for any item A → α.Xβ in I #i\
+                      add A → αX.β to J #d\
+                    return Closure(J) 
+                  ]
+                )
             - 获得DFA状态图的过程:
-              #sudo("DFA", "T, E", [
+              #sudo(
+                "DFA",
+                "T, E",
+                [
                   T ← {Closure({S' → .S\$})} \
-                  E ← #sym.emptyset \
-                  repeat \
-                    for each state I in T \
-                      for each item A → α.Xβ in I \
+                  E ← #emptyset \
+                  repeat #i\
+                    for each state I in T #i\
+                      for each item A → α.Xβ in I #i\
                         let J be Goto(I, X) \
                         T ← T ∪ {J}\
-                        E ← E ∪ {I → J}   \
+                        E ← E ∪ {I → J} #d #d #d\
                   until E and T did not change in this iteration
                 ]
               )
@@ -1342,7 +1793,7 @@
         + S -> x
         + L -> S
         + L -> L , S
-      - 获得DFA
+      - 获得DFA 
         #figure(
           caption: "LR(0) Parsing",
           image("img/LR0eg1.png")
@@ -1352,23 +1803,23 @@
           "LR(0) Parser的行为",
           [
             - 使用自然语言描述:
-              + *_Shift(n)_*:
+              + *_Shift(n)_*: 
                 - Advance input one token;
-                - push n on stack.
-              + *_Reduce(k)_*:
+                - push n on stack.  
+              + *_Reduce(k)_*: 
                 - Pop stack as many times as the number of symbols on the RHS of rule k;
                 - Let X be the LHS symbol of rule k;
                 - In the state now on top of stack, look up X to get “goto n”;
-                - Push n on top of stack.
+                - Push n on top of stack. 
                 - (在下面的示例中,reduce和goto将分开描述,以更好展示parsing过程)
-              + *_Accept_*:
+              + *_Accept_*: 
                 - Stop parsing, report success.
-              + *_Error_*:
+              + *_Error_*: 
                 - Stop parsing, report failure.
             - 规定Parser的行为:
               + 起始状态,空栈,一定是shift
               + 栈顶为终结符,若item的点号到达最后(即读完),进行reduce
-              + 栈顶为终结符,若item的点号没有到达最后,仍然shift
+              + 栈顶为终结符,若item的点号没有到达最后,仍然shift 
               + reduce后栈顶必然为非终结符,进行goto
               + 栈顶为非终结符,若item的点号到达最后(即读完),进行reduce
           ]
@@ -1376,6 +1827,14 @@
       - 下面是之前的例子:
         #align(center,[#text(7pt,
           [
+            #set table(
+              fill: (x, y) =>
+                if y == 0 {
+                  gray.lighten(40%)
+                },
+              align:horizon,
+              stroke:none,
+            )
             #table(
               columns:(2fr,2fr,2fr,3fr,9fr),
               table.vline(),[Stack\ (states)],table.vline(),[Stack\ (symbols)],table.vline(),[Input],table.vline(),[Action],table.vline(),[说明],table.vline(),
@@ -1406,11 +1865,19 @@
         //     + Accept:接受
         //   ]
         // )
-    === 构建Parsing Table
+    === 构建Parsing Table 
       - 除了使用自然语言描述Parser的行为,同样可以使用多维数组表示,来方便实现:
       #align(
         center,
         [
+          #set table(
+            fill: (x, y) =>
+              if y == 0 or x == 0 {
+                gray.lighten(50%)
+              },
+            align:horizon,
+            stroke:gray.lighten(0%)
+          )
           #table(
             columns:8,
             [],[(],[)],[x],[,],[\$],table.vline(stroke:black),[S],[L],
@@ -1431,19 +1898,19 @@
           "Table",
           "T",
           [
-            Look up top stack state and input symbol to get action;\
-            If action is:\
-              Shift:\
-                For edge labeled with terminal t and from state i to state n:\
-                  T[i, t] = sn (shift n) \
-              Goto:\
-                For edge labeled with non-terminal X and from state i to state n:\
-                  T[i, X] = gn (goton n) \
-              Reduce: \
-                For item in a state i with dot at the end(e.g.,X->A...C.):\
-                  T[i, each terminal] = rk (reduce k) k is the index of this production  \
-              Accept: \
-                For each state I containing S’->S.\$:\
+            Look up top stack state and input symbol to get action;\ 
+            If action is:#i\
+              Shift:#i\
+                For edge labeled with terminal t and from state i to state n:#comment[没读完,读到终结符]#i\
+                  T[i, t] = sn (shift n)#d #d\
+              Goto:#i\
+                For edge labeled with non-terminal X and from state i to state n:#comment[没读完,读到非终结符]#i\
+                  T[i, X] = gn (goton n)#d #d\
+              Reduce: #i\
+                For item in a state i with dot at the end(e.g.,X->A...C.):#comment[读完]#i\
+                  T[i, each terminal] = rk (reduce k) k is the index of this production #d #d\    
+              Accept: #i\
+                For each state I containing S’->S.\$:#i\
                   T[i, \$] = accept
           ]
         )
@@ -1451,15 +1918,15 @@
         #stick(
           [
             - 对于LR(0),这里用不到symbol stack,因为LR(0)仅凭当前状态就能够决定是shift还是reduce,然而具体的状态还是需要读的
-            - 上面描述了LR parsing的一种通用方式
+            - 上面描述了LR parsing的一种通用方式 
           ]
         )
-    === Simple LR(SLR) Parsing
+    === Simple LR(SLR) Parsing 
       - 如果*_shift_*和*_reduce_*同时出现在一个entry中,我们就说发生了*_shift-reduce_*冲突,这个语法不是LR(0)的,此时可以使用SLR方法解决部分冲突
         #def(
           "Simple LR Parsing",
           [
-            + 基本思想:
+            + 基本思想: 
               - 只有当输入的符号属于FOLLOW(LHS)的时候才进行reduce,否则都进行shift
             + 伪代码:
               #sudo(
@@ -1471,15 +1938,15 @@
                   A → α: the production\
                   \
                   R ← {} \
-                  for each state I in T \
-                      for each item A → α. in I \
-                            for each token X in FOLLOW(A) \
-                                R ← R ∪ {(I, X, A → α)}
+                  for each state I in T #i\ 
+                      for each item A → α. in I #i\ 
+                            for each token X in FOLLOW(A) #i\ 
+                                R ← R ∪ {(I, X, A → α)} 
                 ]
               )
             + 构建Parsing Table的时候,检查每一个项集中的Item,只有Item左边的FOLLOW()中的符号在被读入的时候才进行reduce操作
           ]
-        )
+        ) 
       - 下面是一个例子:
         #figure(
           caption: "Simple LR Parsing",
@@ -1494,26 +1961,26 @@
           - 然而,SLR并不能完全解决Shift-Reduce冲突,如果下一个token既在FOLLOW(LHS)中又在FOLLOW(RHS)中,同样无法决定是shift还是reduce
         ]
       )
-    === LR(1) Parsing
+    === LR(1) Parsing 
       - 在SLR的基础上,LR(1)是一种更加强大的方法:
-        + *_LR(0)_*只根据当前状态决定shift/reduce
+        + *_LR(0)_*只根据当前状态决定shift/reduce 
         + *_SLR_*:根据当前状态+根据下一个token是否在FOLLOW set中决定shift/reduce
         + *_LR(1)_*:加入更多的信息:
         #def(
           "LR(1) Parsing",
           [
-            + 基本思想:
+            + 基本思想: 
               - 将整个推导过程纳入考虑,辨别读入的终结符是否能够出现在整个产生式的RHS中
-            + 方法
+            + 方法 
               - 修改LR(1) item定义:在LR(0) item的基础上,增加一个lookahead symbol,将这个symbol记在整个产生式的右边:
                 $ ( A arrow alpha\.beta,x) $
-              - 这里的一个item代表#sym.alpha 在stack的顶部,#sym.beta\x可以生成input的head,也就是说,下一个输入的token应该在First(#sym.beta\x)中(#sym.beta\可以是空的)
+              - 这里的一个item代表#alpha 在stack的顶部,#beta\x可以生成input的head,也就是说,下一个输入的token应该在First(#beta\x)中(#beta\可以是空的)
             + 在LR(0)基础上,我们需要修改伪代码来实现算法:
               // #text(9pt)[#table(
               //   columns: 2,
               //   stroke:none,
               //   [
-              //     *_LR(1)_*(start:closure((S′→.S\$,?))
+              //     *_LR(1)_*(start:closure((S′→.S\$,?)) 
               //   ],[
               //     *_SLR/LR(0)_*(start:closure((S′→.S\$))
               //   ],[
@@ -1521,13 +1988,13 @@
               //       "Closure",
               //       "I",
               //       [
-              //         repeat \
-              //           for any item (A → α.Xβ, z) in I \
-              //             for any production X → γ  \
-              //               for any w ∈ FIRST(βz)  \
-              //                 I ← I ∪ {(X → .γ, w)}   \
+              //         repeat #i\
+              //           for any item (A → α.Xβ, z) in I #i\         
+              //             for any production X → γ  #i\
+              //               for any w ∈ FIRST(βz)  #i\
+              //                 I ← I ∪ {(X → .γ, w)} #d #d #d\
               //         until I does not change. \
-              //         return I
+              //         return I 
               //       ]
               //     )
               //     - 对于当前项集中的每一条*满足非终结符X在点号后面*的产生式,检查X,并将它后面生成的First()作为lookahead,构造新的state加入项集,这样就实现了#red1([lookahead symbol的传递])
@@ -1537,24 +2004,24 @@
               //       "Closure",
               //       "I",
               //       [
-              //         repeat \
-              //           for any item A → α.Xβ in I \
-              //             for any production X → γ  \
-              //               I ← I union {X → .γ}   \
+              //         repeat #i\
+              //           for any item A → α.Xβ in I #i\         
+              //             for any production X → γ  #i\
+              //               I ← I union {X → .γ} #d #d #d\
               //         until I does not change.\
-              //         return I
+              //         return I 
               //       ]
               //     )
-
+                  
               //   ],[
               //     #sudo(
               //       "Goto",
               //       "I, X",
               //       [
-              //         J ← #sym.emptyset \
-              //         for any item (A → α.Xβ, z) in I \
-              //           add (A → αX.β, z) to J \
-              //         return Closure(J)
+              //         J ← #emptyset \
+              //         for any item (A → α.Xβ, z) in I #i\
+              //           add (A → αX.β, z) to J #d\
+              //         return Closure(J) 
               //       ]
               //     )
               //   ],[
@@ -1562,10 +2029,10 @@
               //       "Goto",
               //       "I,X",
               //       [
-              //         J ← #sym.emptyset \
-              //         for any item A → α.Xβ in I \
-              //           add A → αX.β to J \
-              //         return Closure(J)
+              //         J ← #emptyset \
+              //         for any item A → α.Xβ in I #i\
+              //           add A → αX.β to J #d\
+              //         return Closure(J) 
               //       ]
               //     )
               //   ],[
@@ -1574,9 +2041,9 @@
               //       "T, E",
               //       [
               //         R ← {} \
-              //         for each state I in T \
-              //           for each item (A → α., z) in I \
-              //             R ← R ∪ {(I, z, A → α)}   \
+              //         for each state I in T #i\
+              //           for each item (A → α., z) in I #i\
+              //             R ← R ∪ {(I, z, A → α)} #d #d #d\
               //       ]
               //     )
               //     - 在I状态下,如果z是I中某个item的lookahead symbol,则将A → α加入R,说明状态I下读到z后可以进行reduce操作
@@ -1587,10 +2054,10 @@
               //       "T, E",
               //       [
               //         R ← {} \
-              //         for each state I in T \
-              //           for each item A → α. in I \
-              //             for each token X in FOLLOW(A) \
-              //               R ← R ∪ {(I, X, A → α)}   \
+              //         for each state I in T #i\
+              //           for each item A → α. in I #i\
+              //             for each token X in FOLLOW(A) #i\
+              //               R ← R ∪ {(I, X, A → α)} #d #d #d\
               //       ]
               //     )
               //   ]
@@ -1631,7 +2098,7 @@
                       + V → .\*E,{=,\$}
                       + E → .V,\$
                     ]
-                  )\
+                  )\ 
             ]
           )
         + 如法炮制,就可以获得状态图以及Parsing Table:
@@ -1650,8 +2117,8 @@
               )
             ]
           )
-
-    === LALR(1) Parsing
+          
+    === LALR(1) Parsing 
       - LR(1)的parsing table过大,因为grammar+symbol的组合非常多,因此考虑将#red1([*相似*])的状态进行合并,这就是Look-Ahead LR(1)(*_LALR(1)_*) Parsing
         #def(
           "LALR(1) Parsing",
@@ -1686,28 +2153,28 @@
           "if-else语句的匹配问题",
           [
             - Most programming languages have grammar rules such as:
-              + S → if E then S else S
-              + S → if E then S
+              + S → if E then S else S 
+              + S → if E then S 
               + S → other
             - 下面有一串输入:if a then if b then s1 else s2,它有2种匹配:
-              + if a then { if b then s1 else s2 }
-              + if a then { if b then s1 } else s2
+              + if a then { if b then s1 else s2 } 
+              + if a then { if b then s1 } else s2 
             -  In most programming languages, an else must match the most recent possible then, so interpretation (1) is correct.
             - 下面的产生式会导致shift-reduce冲突:
-              + S → if E then S else S
-              + S → if E then S
+              + S → if E then S else S 
+              + S → if E then S 
               + S → other
             - One solution:The ambiguity can be eliminated by introducing auxiliary non-terminals M(for matched if)and U(for unmatched if)
               #table(
                 columns: 2,
                 stroke: none,
                 [
-                  + S → M
-                  + S → U
-                  + M → if E then M else M
+                  + S → M 
+                  + S → U 
+                  + M → if E then M else M 
                   + M → other
-                  + U → if E then S
-                  + U → if E then M else U
+                  + U → if E then S 
+                  + U → if E then M else U 
                 ],[
                    M : all then are matched
                   \ U : some then is unmatched
@@ -1715,36 +2182,36 @@
                   \ This then is matched
                 ]
               )
-
+  
             -Another solution:
               - Leave the grammar unchanged.  In constructing the parsing table, this conflict should be resolved by shifting(prefer interpretation (1))
               - Caution:Most shift-reduce conflicts, and probably all reduce-reduce conflicts,are symptoms of an ill-specified grammar, and they should be resolved by eliminating ambiguities.
           ]
-        )
+        ) 
   == 实现Parser (Implementation)
-    === 手写Parser
+    === 手写Parser 
       - 从刚刚我们所学,我们已经可以手写表驱动的LL(k)/LR(k)Parser,现在我们看看使用自动化来实现Parser
       - 使用Parser generator构建Parser更加的通用,鲁棒性更好,虽然效率有时不如手写的Parser,但是已经足够便利了
-    === Yacc
+    === Yacc 
       ==== 基础语法
         - 接下来学习Yacc,这是一种基于LALR(1)的Parser generator,它可以自动生成Parser代码,并且支持C/C++语言,我们实验课用到的Bison原理与其类似
           #def(
             "Yacc",
             [
-              - Input: a specification file (usually with a suffix .y)
+              - Input: a specification file (usually with a suffix .y) 
               -  Output: an output file consisting of C source code for the parser (usually with a suffix tab.c)
-              - A Yacc specification file has the basic format
+              - A Yacc specification file has the basic format 
               ```y
               {definitions}
               %%
               {rules}
               %%
-              {auxiliary routines}
+              {auxiliary routines} 
               ```
             ]
           )
         - 接下来通过一个例子学习Yacc:
-          + Grammar:
+          + Grammar: 
             #block(
               stroke: black,
               outset: 5pt,
@@ -1757,10 +2224,18 @@
                 factor → ( exp ) | number
                 ```
               ]
-            )
+            ) 
           + 对应的Yacc文件:
             #align(center)[
               #text(9pt)[
+              #set table(
+                fill: (x, y) =>
+                  if y == 0 {
+                      gray.lighten(40%)
+                  },
+                stroke:none,
+                align: left
+              )
               #table(
                 columns: (1fr,)*2,
                 [*代码*],[*说明*],
@@ -1815,18 +2290,18 @@
                   int yylex(void){
                     int c;
                     // eliminate blanks
-                    while ( (c=getchar()) == ' ');
+                    while ( (c=getchar()) == ' '); 
                     if (isdigit(c)) {
                       ungetc(c, stdin);
                       scanf("%d", &yylval);
                       return (NUMBER);
                     }
                     if (c == '\n')
-                      return 0; // stop the parse
+                      return 0; // stop the parse 
                     return c;
                   }
-                  int yyerror (char * s){
-                    fprintf (stderr, "%s\n",s ) ;
+                  int yyerror (char * s){ 
+                    fprintf (stderr, "%s\n",s ) ; 
                     return 0;
                   }
                   ```
@@ -1844,7 +2319,15 @@
             [
               - 下面是Stack的变化:
                 #align(center,[
-                  #table(
+                  #set table(
+                    fill: (x, y) =>
+                      if y == 0 {
+                          gray.lighten(40%)
+                      },
+                    stroke:(black),
+                    align: left
+                  )
+                  #table( 
                     columns: (1fr,)*3,
                     [*Symbol Stack*],[*Value Stack*],[*Action*],
                     [NUM],[3(from yyval)],[shift],
@@ -1858,7 +2341,7 @@
                   )
                 ])
             ]
-          )
+          ) 
       ==== yyval的类型问题:
         - 读到不同类型的token时,如何处理yyval?
         + 第一种方法:使用%union关键字在.y文件中直接声明,不同类型的变量占用同一块数据空间,根据需要将数据解析为对应的数据类型
@@ -1868,23 +2351,31 @@
           ```
           - 使用上面的方式修改Rule部分:
           #align(center,[
+            #set table(
+              fill: (x, y) =>
+                if y == 0 {
+                    gray.lighten(40%)
+                },
+                stroke:none,
+                align: left
+              )
               #table(
-                columns: (1fr,)*2,
+                columns: (1fr,)*2, 
                 [*代码*],[*说明*],
                 [
                   ```c
                   %token NUMBER
                   %union { double val;
                   char op;}
-                  %type <val> exp term NUMBER
+                  %type <val> exp term NUMBER 
                   %type <op> op
                   %%
                   command : exp { printf("%f\n",$1);}
                   ;
-                  exp : exp op term {
+                  exp : exp op term { 
                   switch ($2){
                   case '+' : $$=$1+$3; break;
-                  case '-' : $$=$1-$3; break;
+                  case '-' : $$=$1-$3; break; 
                   }
                   }
                   | term {$$ = $1;}
@@ -1894,29 +2385,37 @@
                   ;
                   ```
                 ],[
-                    - 使用%token 声明NUMBER
-                    - 使用%union 定义数据类型
-                    - 使用%type 声明符号类型
+                    - 使用%token 声明NUMBER 
+                    - 使用%union 定义数据类型 
+                    - 使用%type 声明符号类型 
                     - \$\$ = \$1 + \$3将被解析为:\
                       *_(yyval.val)=(yyvsp[1-3].val) + (yyvsp[3-3].val)_*
                 ]
               )
           ])
         + 第二种方法:定义一个新的类型,然后将YYSTYLE定义为该类型,然而必须手动定义
-          ```#define YYSTYPE ASTNode```
-      ==== Embedded Actions
+          `#define YYSTYPE ASTNode`
+      ==== Embedded Actions 
         - 之前就提到过,可以在进行产生式选择的同时执行Action Code,这就是Embedded Actions,它可以使得choice和code同时执行
-        - 有一些code需要在rule被完全识别之前就执行,比如:
+        - 有一些code需要在rule被完全识别之前就执行,比如: 
           ```
           decl→ type var-list
           type→ int | float
-          var-list→ var-list, id | id
+          var-list→ var-list, id | id 
           ```
           - 当decl展开的时候,就需要记录type,以实现将id和type绑定,否则等到reduce的时候,无法记录id对应的类型
         - embedded action语法:
           #align(
             center,
             [#text(8pt,[
+              #set table(
+                fill: (x, y) =>
+                  if y == 0 {
+                      gray.lighten(40%)
+                  },
+                  stroke:none,
+                  align: left
+                )
                 #table(
                   columns: (2fr,1fr),
                   [*代码*],[*说明*],
@@ -1937,8 +2436,8 @@
                     ```
                     list: item1 { do_item1($1); } item2 { do_item2($3); } item3
                     展开为:
-                    list: item1 _rule01 item2 _rule02 item3
-                    _rule01: { do_item1($0); }
+                    list: item1 _rule01 item2 _rule02 item3 
+                    _rule01: { do_item1($0); } 
                     _rule02: { do_item2($0); }
                     ```
                   ]
@@ -1948,7 +2447,7 @@
       ==== 冲突
         - Yacc会报告shift-reduce和reduce-reduce冲突,下面是一般情况下的解决方法:
           + 解决shift-reduce冲突:使用shift
-          + 解决reduce-reduce冲突:选择率先出现的rule进行reduce
+          + 解决reduce-reduce冲突:选择率先出现的rule进行reduce 
         - 但是,所有的这类冲突都是严重的问题,都应该通过重写文法消除
         - 一个特例:将语义分析延后
           #eg(
@@ -1956,20 +2455,20 @@
             [
               - 在编程语言中,我们通常会有算数表达式(arithmetic expression)和布尔表达式(boolean expression),我们希望两者不会混用,基于下面的语法:
               ```
-              %{ //declarations of yylex and yyerror
-              %}
-              %token ID ASSIGN PLUS MINUS AND EQUAL
-              %start stm
-              %left OR
-              %left AND
-              %left PLUS
+              %{ //declarations of yylex and yyerror 
+              %} 
+              %token ID ASSIGN PLUS MINUS AND EQUAL 
+              %start stm 
+              %left OR 
+              %left AND 
+              %left PLUS 
               %%
               stm : ID ASSIGN ae
               | ID ASSIGN be
               be : be OR be
               | be AND be
               | ae EQUAL ae
-              | ID
+              | ID 
               ae : ae PLUS ae
               | ID
               ```
@@ -2008,7 +2507,7 @@
                 ]
               )
             ]
-          )
+          ) 
         - 左边的文法并不是很自然,很难懂,但是是正确的,而右边的文法看起来很清楚,但是有二义性,我们能不能获得既自然又遵循优先级和二义性的文法呢?
         - 有的,Yacc通过一些自带的precedence directives (disambiguating rules)来强制规定优先级和结合性来确保以上的条件
           #def(
@@ -2028,7 +2527,7 @@
                   #block(
                     stroke: black,
                     outset: 5pt,
-                    [
+                    [ 
                       E -> id\
                       E -> NUM\
                       E -> E \* E\
@@ -2039,14 +2538,22 @@
                     ]
                   )
                 ]
-              )
+              ) 
               - Yacc通过多种precedence directives来解决这个问题:
                 #align(center,[
+                  #set table(
+                    fill: (x, y) =>
+                      if y == 0 {
+                          gray.lighten(40%)
+                      },
+                    stroke:none,
+                    align: left
+                  )
                   #table(
-                    columns: (1fr,)*2,
+                    columns: (1fr,)*2, 
                     [*声明*],[*说明*],
                     [
-                      %nonassoc EQ NEQ
+                      %nonassoc EQ NEQ 
                     ],[
                       - EQ和NEQ的优先级最低,并且没有结合性
                     ],[
@@ -2054,7 +2561,7 @@
                     ],[
                       - PLUS和MINUS操作拥有相同的优先级,并且都是左结合的
                     ],[
-                        %left TIMES DIV
+                        %left TIMES DIV 
                     ],[
                       - TIMES和DIV操作拥有相同的(高于PLUS和MINUS的)优先级,并且都是左结合的,
                     ],[
@@ -2066,7 +2573,7 @@
                 ]
               )
             ]
-          )
+          ) 
         - 解决方法:
           #theo(
             "通过优先级声明判定优先级",
@@ -2078,15 +2585,23 @@
             ],[
               + 如果rule的优先级更高,选择reduce,否则选择shift
               + 如果两者优先级相同,则查看优先级类型:
-                + %left:reduce
-                + %right:shift
-                + %nonassoc:error
+                + %left:reduce 
+                + %right:shift 
+                + %nonassoc:error 
             ]
           )
           - 以前面的情况为例:
             #align(center,[
+              #set table(
+                fill: (x, y) =>
+                  if y == 0 {
+                      gray.lighten(40%)
+                  },
+                stroke:none,
+                align: left
+              )
               #table(
-                columns: (2fr,1fr,1fr,2fr),
+                columns: (2fr,1fr,1fr,2fr), 
                 [*状态*],[*shift*],[*reduce*],[*结果*],
                 [
                   + E -> E\*E. +
@@ -2109,22 +2624,22 @@
                 ]
               )
             ])
-        - 表示负数
+        - 表示负数 
           - 为了parse -6\*8为(-6)\*8而不是-(6\*8),需要通过在rule后面添加额外的%prec标识符来指定优先级
-          ```
-          %{ // declarations of yylex and yyerror
-          %}
-          %token INT PLUS MINUS TIMES UMINUS
-          %start exp
-          %left PLUS MINUS
-          %left TIMES
-          %left UMINUS
-          %%
+          ``` 
+          %{ // declarations of yylex and yyerror 
+          %} 
+          %token INT PLUS MINUS TIMES UMINUS 
+          %start exp 
+          %left PLUS MINUS 
+          %left TIMES 
+          %left UMINUS 
+          %% 
           exp : INT
-          | exp PLUS exp
+          | exp PLUS exp 
           | exp MINUS exp
           | exp TIMES exp
-          | MINUS exp %prec UMINUS
+          | MINUS exp %prec UMINUS 
           ```
           - %prec UMINUS说明这一条Rule的优先级与UMINUS这个符号相同,因此它给了前面的rule最高的优先级
           #stick(
@@ -2146,10 +2661,10 @@
           - 具体方法:使用一个error符号(terminal)和synchronizing token来控制错误分析的流程
           - 比如,我们原先的Grammar是这样的:
             ```
-            exp → ID
-            exp → exp + exp
+            exp → ID 
+            exp → exp + exp 
             exp → ( exps )
-            exps → exp
+            exps → exp 
             exps → exps ; exp
             ```
           - 加入新的终结符error以及生成规则,规则中相关的token就是synchonizing token:
@@ -2213,7 +2728,7 @@
           caption: "Global Error Repair",
           image("img/GlobalError.png")
         )
-
+        
 
 = Abstract Syntax 抽象语法
   == 语义动作(Semantic Action)
@@ -2229,28 +2744,28 @@
               + Yacc中的语义动作
           ]
         )
-    === 递归下降分析
+    === 递归下降分析 
       - 什么是语义动作:
         #def(
           "Semantic Action",
           [
-            - 对于一个递归下降分析器而言,它的语义动作就是Parsing function的返回值,或者Parsing function的副作用,或者两者都是
+            - 对于一个递归下降分析器而言,它的语义动作就是Parsing function的返回值,或者Parsing function的副作用,或者两者都是 
           ]
         )
-      - 下面是一个例子:
+      - 下面是一个例子: 
         #eg(
           "递归下降分析中的语义动作",
           [
             - 语法如下:
               + S → E \$
-              + E → T E′
-              + E′ → + T E′
-              + E′ →− T E′
-              + E′ →
-              + T → F T′
-              + T′ →\* F T′
-              + T′ → / F T′
-              + T′ →
+              + E → T E′ 
+              + E′ → + T E′ 
+              + E′ →− T E′ 
+              + E′ → 
+              + T → F T′ 
+              + T′ →\* F T′ 
+              + T′ → / F T′ 
+              + T′ → 
               + F → id
               + F → num
               + F → (E)
@@ -2263,76 +2778,76 @@
                      stroke: black,
                      outset: 4pt,
                      [
-                      ```c
+                      ```c 
                       enum token {EOF, ID, NUM, PLUS, MINUS, ...};
 
                       int F_follow[] = { PLUS, TIMES, RPAREN, EOF, -1 };
-                      void F(void) {switch (tok) {
-                        case ID: {
-                          advance();
-                          break;
+                      void F(void) {switch (tok) { 
+                        case ID: { 
+                          advance(); 
+                          break; 
                         }
-
-                        case NUM: {
-                          advance();
-                          break;
+                        
+                        case NUM: { 
+                          advance(); 
+                          break; 
                         }
-
-                        case LPAREN: {
-                          eat(LPAREN); E();
+                        
+                        case LPAREN: { 
+                          eat(LPAREN); E(); 
                           eatOrSkipTo(RPAREN, F_follow);
-                          break;
+                          break; 
                         }
-
-                        case EOF:
-
+                        
+                        case EOF: 
+                        
                         default: printf(“expected ID, NUM, or left-paren”);
-
+                        
                         skipto(F_follow);
                       }}
                       ```
-
+                      
                      ]
-                   )
+                   )  
                    - 左边的函数是纯纯按照分析规则写出来的函数,而右边的函数使用了返回值,并且递归调用了其他的分析函数,根据它们的返回值产生自己的返回值,这样就能够支撑后续的语义分析了
                  ],[
                    #block(
                      stroke: black,
                      outset: 4pt,
                      [
-                      ```c
+                      ```c 
                       enum token {EOF, ID, NUM, PLUS, MINUS, ...};
                       union tokenval {string id; int num; ...};
-                      enum token tok;
+                      enum token tok; 
                       union tokenval tokval;
                       //assume a lookup table mapping identifiers to integers
                       int lookup(string id) { ... }
                       int F_follow[] = { PLUS, TIMES, RPAREN, EOF, -1 };
-                      int F(void) {switch (tok) {
-                        case ID: {
+                      int F(void) {switch (tok) { 
+                        case ID: { 
                           int i=lookup(tokval.id); advance();
                           return i;
                         }
-
-                        case NUM: {
-                          int i=tokval.num;
-                          advance();
-                          return i;
+                        
+                        case NUM: { 
+                          int i=tokval.num; 
+                          advance(); 
+                          return i; 
                         }
-
-                        case LPAREN: {
-                          eat(LPAREN);
+                        
+                        case LPAREN: { 
+                          eat(LPAREN); 
                           int i = E();
-                          eatOrSkipTo(RPAREN, F_follow);
+                          eatOrSkipTo(RPAREN, F_follow); 
                           return i;
                         }
-
-                        case EOF:
-
+                        
+                        case EOF: 
+                        
                         default: printf("expected ID, NUM, or left-paren");
-
+                        
                         skipto(F_follow);
-
+                        
                         return 0;
                       }}
                       ```
@@ -2347,53 +2862,53 @@
         ```c
         enum token {EOF, ID, NUM, PLUS, MINUS, ...};
         union tokenval {string id; int num; ...};
-        enum token tok;
+        enum token tok; 
         union tokenval tokval;
         //assume a lookup table mapping identifiers to integers
         int lookup(string id) { ... }
         int F_follow[] = { PLUS, TIMES, RPAREN, EOF, -1 };
-        int F(void) {switch (tok) {
+        int F(void) {switch (tok) { 
           case ID: { int i=lookup(tokval.id); advance();
                     return i;}
           case NUM: { int i=tokval.num; advance(); return i; }
           case LPAREN: { eat(LPAREN); int i = E();
                        eatOrSkipTo(RPAREN, F_follow); return i;}
-          case EOF:
+          case EOF: 
           default: printf("expected ID, NUM, or left-paren");
           skipto(F_follow);return 0;
         }}
         ```
       - 对右递归的处理:
         - 将左递归改为右递归后:
-          + E′ → + T E′
-          + E′ → − T E′
-          + T′ → \* F T′
+          + E′ → + T E′ 
+          + E′ → − T E′ 
+          + T′ → \* F T′ 
           + T′ → / F T′
         - 比如说,如何处理T/T‘的语义值?
           - 注意到,T’其实只是一个中间量,它只能由T第一次产生,我们不妨使用T‘的函数计算T的语义值:
           - T的函数:
             ```c
-            int T(void) {switch (tok) {
-              case ID:
-              case NUM:
-              case LPAREN: return Tprime(F());
-              default: print("expected ID, NUM, or left-paren");
-                        skipto(T_follow);
-                        return 0;
+            int T(void) {switch (tok) { 
+              case ID: 
+              case NUM: 
+              case LPAREN: return Tprime(F()); 
+              default: print("expected ID, NUM, or left-paren"); 
+                        skipto(T_follow); 
+                        return 0; 
             }}
             ```
           - T’的函数:
             ```c
-            int Tprime(int a) {switch (tok) {
-              case TIMES: eat(TIMES); return Tprime(a*F());
-              case PLUS:
-              case RPAREN:
-              case EOF: return a;
-              default: ...
+            int Tprime(int a) {switch (tok) { 
+              case TIMES: eat(TIMES); return Tprime(a*F()); 
+              case PLUS: 
+              case RPAREN: 
+              case EOF: return a; 
+              default: ... 
             }}
             ```
           - Tprime的作用,接受T的左操作数,计算T的右操作数,将两者计算获得T的语义值返回给T/上一级T’
-    === 在Yacc中实现语义动作
+    === 在Yacc中实现语义动作 
       - 原理见下一节
       - 实现的核心在于:
         - 在维护符号栈/状态栈的同时,维护一个语义(Value)栈,每次发生reduce操作的时候,对应的语义动作就会被同步执行:
@@ -2402,7 +2917,7 @@
           image("img/YaccAction.png")
         )
   == 抽象语法树(Abstract Parse Tree)
-    === 关于抽象语法树
+    === 关于抽象语法树 
       - 在上一章我们已经学会了使用Yacc来构造一个Parser,实际上,我们已经可以在Parser的语义分析阶段构建出一个完整的Compiler了,只不过这个Compiler目前还有很多的缺点,比如难以读取与维护、必须先声明再调用等等(进行线性的Parsing时,无法调用还未声明的函数)
       - 为了提高模块化程度,我们需要将语法分析(Syntax Analysis)和语义分析(Semantic Analysis)分离开来,为了方便之后的语义分析,我们需要在语法分析阶段构造一个抽象语法树,语法树保留了程序的结构,是语法分析与后续分析之间的一个接口(Interface)
     === 具象语法树(Concrete Parse Tree)
@@ -2426,11 +2941,78 @@
                   ]
                 )
               ],[
-                [图表占位]
+                #tree(
+                  "E",
+                  [
+                    #tree(
+                      "E",
+                      [
+                        #tree(
+                          "T",
+                          [
+                            #tree(
+                              "F",
+                              [2]
+                            )
+                          ]
+                        )
+                      ]
+                    )
+                  ],[
+                    \+
+                  ],
+                  [
+                    #tree(
+                      "T",
+                      [
+                        #tree(
+                          "F",
+                          [
+                            (
+                          ],[
+                            #tree(
+                              "E",
+                              [
+                                #tree(
+                                  "E",
+                                  [
+                                    #tree(
+                                      "T",
+                                      [
+                                        #tree(
+                                          "F",
+                                          [3]
+                                        )
+                                      ]
+                                    )
+                                  ],[
+                                    \+
+                                  ],[
+                                    #tree(
+                                      "T",
+                                      [
+                                        #tree(
+                                          "F",
+                                          [3]
+                                        )
+                                      ]
+                                    )
+                                  ]
+                                )
+                              ]
+                            )
+                          ],[
+                            )
+                          ]
+                        )
+                      ]
+                    )
+                  ]
+                )
               ]
             )
           ]
-        )
+        )   
       - 从上面的例子我们就可以看出,具象语法树其实并不是很方便,原因如下:
         + 具象语法树有许多冗余的信息,比如上面的括号(根据结合性已经可以确定优先级了),以及不必要的推导过程(语义分析不需要知道E是怎么推导到2的)
         + 希望只保留最关键的信息,将语法分析与后续分析进行解耦合
@@ -2461,7 +3043,17 @@
               ]
             )
           ],[
-            [图表占位]
+            #tree(
+              "+",
+              [2],
+              [
+                #tree(
+                  "*",
+                  [3],
+                  [4]
+                )
+              ]
+            )
           ],[
             \ 具象语法
           ],[
@@ -2481,12 +3073,12 @@
       ```c
       typedef struct A_exp_ *A_exp;
       struct A_exp_ {
-        enum {A_numExp, A_plusExp, A_timesExp} kind;
+        enum {A_numExp, A_plusExp, A_timesExp} kind; 
         union {
-          int num;
+          int num; 
           struct {A_exp left; A_exp right;} plus;
-          struct {A_exp left; A_exp right;} times;
-        } u;
+          struct {A_exp left; A_exp right;} times; 
+        } u; 
       };
       A_exp A_NumExp(int num);
       A_exp A_PlusExp(A_exp left, A_exp right);
@@ -2527,7 +3119,7 @@
           + shift并reduce 4:e3 = A_NumExp(4);
           + reduce 乘法表达式:e4 = A_TimesExp(e2, e3);
           + reduce 加法表达式:e5 = A_PlusExp(e1, e4);
-    === 维护token位置信息
+    === 维护token位置信息 
       - 有一些compiler的词法分析/语法分析/语义分析是同步进行的,因此出现了语义错误的时候可以立即停止并报告当前token位置
       - 而使用了AST的compiler将三者分离,如果语义分析阶段出现错误将无法报告错误位置,因此需要为每一个节点添加在源文件中的位置信息:
         + 第一种做法(Bison),添加额外的Stack,记录每一个token的位置(行数、列数)
@@ -2568,7 +3160,7 @@
                   stroke: black,
                   outset: 5pt,
                   [
-                    ```c
+                    ```c  
                     string x;int z;
                     x = "hello world";z = x + 1
                     ```
@@ -2591,13 +3183,20 @@
         ]
       )
   == 符号表(Symbol Table)
-    === 概念
-      - 语义分析通过在遍历AST的过程中,维护一个称为符号表的结构实现
+    === 概念 
+      - 语义分析通过在遍历AST的过程中,维护一个称为符号表的结构实现 
       #def(
         "符号表",
         [
           - 概念:*_Binding_*,将一个名称和对应的信息相绑定,本质是一个映射,比如:
             #align(center,[
+              #set table(
+                fill:(x,y) => 
+                  if y == 0 {
+                  gray.lighten(30%)
+                },
+                stroke: none,
+              )
               #table(
                 columns: (1fr,) * 2,
                 [*Name/Symbol*],[*对应的信息*],
@@ -2616,12 +3215,19 @@
           "符号表",
           [
             #align(left,[#text(7pt,[
-              - 首先,我们使用#sym.sigma\0来表示代码第一行前的环境(set) ;#sym.sigma\1 = #sym.sigma\0 + {...} 意为将新的binding加入当前的环境
+              #set table(
+                fill:(x,y) => 
+                  if y == 0 {
+                  gray.lighten(30%)
+                },
+                stroke: black,
+              )
+              - 首先,我们使用#sigma\0来表示代码第一行前的环境(set) ;#sigma\1 = #sigma\0 + {...} 意为将新的binding加入当前的环境 
               #table(
                 columns: (1fr,3fr),
                 [*代码*],[*符号表/环境的变化*],
                 [
-                  ```Tiger
+                  ```Tiger 
 
                   function f(a:int,b:int,c:int)=
                     (print_int (a+c);
@@ -2633,13 +3239,13 @@
                   )
                   ```
                 ],[
-                  - 第一行,函数形参的声明,将这3个binding加入#sym.sigma\0,获得新的环境#sym.sigma\1
+                  - 第一行,函数形参的声明,将这3个binding加入#sigma\0,获得新的环境#sigma\1
                   - 第二行,用到了a和c,查找symbol table获得两者类型
-                  - 第三行,声明变量j,#sym.sigma\2 = #sym.sigma\1 + {j -> int},查找左边的表达式类型为int(Tiger语言自行推理变量类型)
-                  - 第四行,声明变量a,#sym.sigma\3 = #sym.sigma\2 + {a -> string},此时已经有类型为int的a的binding,它将被新的binding*覆盖*
-                  - 行进至每个作用域的尾部时,id的binding就会被舍弃:第6行,抛弃#sym.sigma\2和#sym.sigma\3,回到#sym.sigma\1的环境
-                  - 第七行,查找#sym.sigma\1中b的类型,返回int
-                  - 第八行,函数定义结束,抛弃#sym.sigma\1的环境,回到#sym.sigma\0的环境
+                  - 第三行,声明变量j,#sigma\2 = #sigma\1 + {j -> int},查找左边的表达式类型为int(Tiger语言自行推理变量类型)
+                  - 第四行,声明变量a,#sigma\3 = #sigma\2 + {a -> string},此时已经有类型为int的a的binding,它将被新的binding*覆盖*
+                  - 行进至每个作用域的尾部时,id的binding就会被舍弃:第6行,抛弃#sigma\2和#sigma\3,回到#sigma\1的环境
+                  - 第七行,查找#sigma\1中b的类型,返回int
+                  - 第八行,函数定义结束,抛弃#sigma\1的环境,回到#sigma\0的环境
                 ]
               )
             ])])
@@ -2653,51 +3259,51 @@
     === 多个符号表共存的情况
       #grid(
         inset: 5pt,
-        columns: 2,
+        columns: 2, 
         [
           - java:为每个class分别创建一个符号表,有前向引用,可以通过class名称访问内部的变量:
             ```java
-            package M;
-            class E {
-                static int a = 5;
-            }
-            class N {
-                static int b = 10;
-                static int a = E.a + b;
-            }
-            class D {
-                static int d = E.a + N.a;
+            package M; 
+            class E { 
+                static int a = 5; 
+            } 
+            class N { 
+                static int b = 10; 
+                static int a = E.a + b; 
+            } 
+            class D { 
+                static int d = E.a + N.a; 
             }
             ```
             - 对应符号表为:
-              + #sym.sigma\1 = { a ↦ int }
-              + #sym.sigma\2 = { E ↦ #sym.sigma\1 }
-              + #sym.sigma\3 = {b ↦ int , a ↦ int }
-              + #sym.sigma\4 = { N ↦ #sym.sigma\3 }
-              + #sym.sigma\5 = { d ↦ int }
-              + #sym.sigma\6 = { D ↦ #sym.sigma\5 }
-              + #sym.sigma\7 = #sym.sigma\2 + #sym.sigma\4 + #sym.sigma\6
-            - 由于java支持前向引用,上面的程序都是在#sym.sigma\7环境中编译的
+              + #sigma\1 = { a ↦ int }
+              + #sigma\2 = { E ↦ #sigma\1 }
+              + #sigma\3 = {b ↦ int , a ↦ int }
+              + #sigma\4 = { N ↦ #sigma\3 }
+              + #sigma\5 = { d ↦ int }
+              + #sigma\6 = { D ↦ #sigma\5 }
+              + #sigma\7 = #sigma\2 + #sigma\4 + #sigma\6
+            - 由于java支持前向引用,上面的程序都是在#sigma\7环境中编译的
         ],[
           - ML语言:没有前项引用
             ```ml
-            structure M = struct
-              structure E = struct
-                  val a = 5;
-              end
-              structure N = struct
-                  val b = 10
-                  val a = E.a + b
-              end
-              structure D = struct
-                  val d = E.a + N.a
-              end
+            structure M = struct 
+              structure E = struct 
+                  val a = 5; 
+              end 
+              structure N = struct 
+                  val b = 10 
+                  val a = E.a + b 
+              end 
+              structure D = struct 
+                  val d = E.a + N.a 
+              end 
             end
             ```
             - 然而符号表是一样的
         ]
       )
-    === 符号表的实现
+    === 符号表的实现 
       - *_Imperative style_*:命令形式的符号表
         #def(
           "命令式符号表",
@@ -2710,15 +3316,22 @@
         - 实现目标:高效查找
         - 实现方法:Hash Table + Link List
           #align(left,[#text(9pt)[
+            #set table(
+              fill:(x,y) => 
+                if y == 0 {
+                gray.lighten(30%)
+              },
+              stroke: (bottom:1pt+black,top:none,left:none,right:none),
+            )
             #table(
               columns: (1fr,4fr,2fr),
               [*操作*],[*代码*],[*说明*],
               [数据结构的定义],[
-                ```c
-                struct bucket {
-                  string key;
-                  void *binding;
-                  struct bucket *next;
+                ```c  
+                struct bucket { 
+                  string key; 
+                  void *binding; 
+                  struct bucket *next; 
                 };
                 #define SIZE 109
                 struct bucket *table[SIZE];
@@ -2726,52 +3339,52 @@
                 unsigned int hash(char *s0)
                 { unsigned int h=0; char *s;
                   for(s=s0; *s; s++)
-                    h=h*65599 + *s;
-                  return h;
+                    h=h*65599 + *s; 
+                  return h; 
                 }
 
                 struct bucket *Bucket (string key,
                 void *binding, struct bucket *next) {
                   struct bucket *b= checked_malloc(sizeof(*b));
-                  b->key = key;
-                  b->binding = binding;
+                  b->key = key; 
+                  b->binding = binding; 
                   b->next = next;
-                  return b;
+                  return b; 
                 }
                 ```
               ],[
                 + 定义了哈希表+bucket的结构,使用链表存储binding
               ],
               [插入],[
-                ```c
+                ```c  
                 void insert(string key, void *binding) {
                   int index=hash(key)%SIZE;
-                  table[index]=Bucket(key, binding, table[index]);
+                  table[index]=Bucket(key, binding, table[index]); 
                 }
                 ```
               ],[
                 + 每次都向bucket的表头插入
               ],
-              [查找],[
-                ```c
+              [查找],[  
+                ```c  
                 void *lookup(string key) {
-                  int index=hash(key)%SIZE
+                  int index=hash(key)%SIZE 
                   struct bucket *b;
-                  for (b = table[index]; b; b=b->next)
-                    if (0==strcmp(b->key,key))
-                    return b->binding;
-                  return NULL;
+                  for (b = table[index]; b; b=b->next) 
+                    if (0==strcmp(b->key,key)) 
+                    return b->binding; 
+                  return NULL; 
                 }
                 ```
               ],[
                 + 先计算hash值,然后遍历链表,比较key是否相同,如果相同,返回binding
               ],
               [删除/Pop],[
-                ```c
-                void pop(string key) {
+                ```c  
+                void pop(string key) { 
                   int index=hash(key)%SIZE
-                  table[index]=table[index].next;
-                }
+                  table[index]=table[index].next; 
+                } 
                 ```
               ],[
                 + 同样从表头删除
@@ -2784,19 +3397,26 @@
               caption: "Symbol Table Insert",
               image("img/tableinsert.png",width:70%)
             )
-      - *_Functional style_*:函数式符号表
+      - *_Functional style_*:函数式符号表 
         #def(
           "函数式符号表",
           [
             - 通过新建符号表区分作用域,因此回退比较简单,只需要删除table就可以
           ]
         )
-        - *Hash table实现*
+        - *Hash table实现* 
            - 通过复制哈希数组来实现,每次进入新的scope都需要*复制整一个哈希表*,开销较大,尤其是symbol较多的情况
         - *二叉树实现*
           - 使用一个二叉树代表一个*symbol table*,每一个节点的key是一个名称,而value是一个binding,通过指针指向下一个节点,因此可以实现O(log n)的查找时间
           - 实现方法:
             #align(left,[
+              #set table(
+                fill:(x,y) =>   
+                  if y == 0 {
+                  gray.lighten(30%)
+                },
+                stroke: (bottom:1pt+black,top:none,left:none,right:none),
+              )
               #table(
                 columns: (1fr,4fr),
                 [*操作*],[*说明*],
@@ -2820,9 +3440,9 @@
               caption: "Binary Tree Symbol Table",
               image("img/tree.png",width:40%)
             )
-      - *符号表的优化*
+      - *符号表的优化* 
         - 在进行查找的时候,我们需要使用string compare进行比较,这会增加查找的开销,下面介绍优化方法:
-        - 定义*_symbol_*数据类型:
+        - 定义*_symbol_*数据类型: 
           #def(
             "symbol",
             [
@@ -2837,9 +3457,17 @@
             ]
           )
 
+
     === Tiger编译器中的符号表
       - 下面是Tiger语言中symbol table(使用命令式+哈希表)的实现:
         #align(left,[
+          #set table(
+            fill:(x,y) =>   
+            if y == 0 {
+            gray.lighten(30%)
+          },
+          stroke: none,
+          )
           #table(
             columns: (3fr,1fr),
             [*代码*],[*说明*],
@@ -2851,10 +3479,10 @@
 
               typedef struct TAB_table_ *S_table;
               S_table S_empty( void);
-              void S_enter( S_table t,S_symbol sym, void *value);
+              void S_enter( S_table t,S_symbol sym, void *value); 
               void *S_look( S_table t, S_symbol sym);
-              void S_beginScope( S_table t);
-              void S_endScope( S_table t);
+              void S_beginScope( S_table t); 
+              void S_endScope( S_table t); 
               ```
             ],[
               - 结构体以及函数声明
@@ -2865,7 +3493,7 @@
                 s->name = name; s->next = next;
                 return s;
               }
-
+              
               S_symbol S_symbol (string name) {
                 int index = hash(name)%SIZE;
                 S_symbol syms = hashtable[index], sym;
@@ -2875,7 +3503,7 @@
                 hashtable[index] = sym;
                 return sym;
               }
-
+              
               string S_name (S_symbol sym) {
                 return sym->name;
               }
@@ -2888,22 +3516,29 @@
         ])
 
       - tiger语言集成了hash的接口:TAB模块
-        ```c
+        ```c 
         // make a new S_Table
         S_table S_empty(void) {
-          return TAB_empty();
+          return TAB_empty(); 
         }
         // insert a binding
-        void S_enter(S_table t, S_symbol sym, void *value){
+        void S_enter(S_table t, S_symbol sym, void *value){ 
           TAB_enter(t,sym,value);
-        }
+        } 
         // look up a symbol
-        void *S_look(S_table t, S_symbol sym) {
-          return TAB_look(t,sym);
+        void *S_look(S_table t, S_symbol sym) { 
+          return TAB_look(t,sym); 
         }
         ```
       - 至于symbol table的interface,Tiger使用了破坏性更新(destructive-update)的环境,以下是代码:
         #align(left,[
+          #set table(
+            fill:(x,y) =>   
+            if y == 0 {
+            gray.lighten(30%)
+          },
+          stroke: none,
+          )
           #table(
             columns: (5fr,4fr),
             [*代码*],[*说明*],
@@ -2911,14 +3546,14 @@
               ```c
               static struct S_symbol_ marksym = { “<mark>”, 0 };
 
-              void S_beginScope ( S_table t) {
-                S_enter(t, &marksym, NULL);
+              void S_beginScope ( S_table t) { 
+                S_enter(t, &marksym, NULL); 
               }
 
               void S_endScope( S_table t) {
                 S_symbol s;
-                do
-                  s= TAB_pop(t);
+                do 
+                  s= TAB_pop(t); 
                 while (s != &marksym);
               }
               ```
@@ -2929,9 +3564,9 @@
                 + 每次进入一个scope,就push一个特殊符号(<mark>symbol)
                 + 每pop一个symbol,就在哈希表中对应的bucket中pop表头
                 + 每次退出一个scope,就一直调用2的pop,直到遇到了<mark>symbol
-
+              
             ],[
-              ```c
+              ```c 
               struct TAB_table_ {
                 binder table[TABSIZE];
                 void *top;
@@ -2941,7 +3576,7 @@
 
               static binder Binder(void *key, void *value, binder next, void *prevtop) {
                 binder b = checked_malloc(sizeof(*b));
-                b->key = key; b->value=value; b->next=next;
+                b->key = key; b->value=value; b->next=next; 
                 b->prevtop = prevtop;
                 return b;
               }
@@ -2951,11 +3586,11 @@
                 + 单独维护一个栈
                 + 在链表节点中添加额外的指针成员,指向它在栈中的前一个/后一个元素,因此同一个节点既可以属于hash table中的链表,又可以属于额外的栈的链表
                 - (不保存binding,而是保存symbol的指针,通过同一个binding节点中额外的(next,previous)指针实现)
-
+                
             ]
           )
         ])
-
+      
   == 类型检查(Type Checking)
     #sum(
       [
@@ -2965,7 +3600,7 @@
         + 如何确定类型检查的规则
       ]
     )
-    === Tiger语言中的Type
+    === Tiger语言中的Type     
       - 两种基本类型(primitve types):*_int_*,*_string_*
       - 衍生类型(constructed types):_*records*_, *_arrays_* from other types (primitive, record, or array)
       #eg(
@@ -3009,6 +3644,13 @@
         ])
       - 实现方法:定义Ty_ty节点:
         #align(left,[
+          #set table(
+            fill:(x,y) =>   
+            if y == 0 {
+            gray.lighten(30%)
+          },
+          stroke: none,
+          )
           #table(
             columns: (4fr,1fr),
             [*代码*],[*说明*],
@@ -3031,7 +3673,7 @@
           )
         ])
       - 对于递归定义的type类型(比如:type list = {first: int, rest: list}),编译器并不会第一时间给出定义,而是先创建一个占位符,将它的Name加入table,定义完成后再替换掉占位符
-    === 定义类型的等价
+    === 定义类型的等价 
       #def(
         "定义类型的等价",
         [
@@ -3056,9 +3698,9 @@
                             var i : a := ...
                             var j : b := ...
                         in i := j
-                        end
+                        end 
                        ```
-                     ]
+                     ]      
                    )
                    - a和b由不同的两条语句定义,两者虽然结构等价但是名字不等价,因此是非法的类型
                   ],[
@@ -3073,8 +3715,8 @@
                             var i : a := ...
                             var j : b := ...
                         in i := j
-                        end
-                       ```
+                        end 
+                       ```  
                      ]
                    )
                    - a和b都是由第一行的语句定义,因此名字等价,结构等价,是合法的类型
@@ -3087,9 +3729,9 @@
       #def(
         "Tiger的名称空间",
         [
-          - 所谓名称空间(namespace),存储了名字到定义的映射
+          - 所谓名称空间(namespace),存储了名字到定义的映射  
           - Tiger有两个名称空间,分别是Type的名称空间,和Functions/Variables的名称空间,因此相同名称的符号既可以是Type,也可以是Variable/Function
-            ```Tiger
+            ```Tiger 
             let type a = int
               var a := 1
             in ...
@@ -3116,25 +3758,32 @@
           } u;
         };
 
-        E_enventry E_VarEntry(Ty_ty ty);
+        E_enventry E_VarEntry(Ty_ty ty); 
         E_enventry E_FunEntry(Ty_tyList formals, Ty_ty result);
 
         S_table E_base_tenv(void); /* Ty_ty environment */
         S_table E_base_venv(void); /* E_enventry environment */
         ```
       - 实际上就是父类+子类的关系
-    === Tiger的类型检查
+    === Tiger的类型检查 
       - Semant模块负责进行语义检查,它主要实现了4个function:
         #align(left,[#text(7pt,[
+          #set table(
+            fill:(x,y) =>   
+            if y == 0 {
+            gray.lighten(30%)
+          },
+          stroke: (bottom:1pt+black, top:none, left:none, right:none),
+          )
           #table(
             columns: (3fr,2fr),
             [*函数*],[*说明*],
             [
               ```c
-              struct expty transVar(S_table venv, S_table tenv, A_var v )
+              struct expty transVar(S_table venv, S_table tenv, A_var v ) 
               {
                 switch(v->kind) {
-                  case A_simpleVar: {
+                  case A_simpleVar: {       
                     E_enventry x = S_look(venv, v->u.simple);
                     if (x && x->kind == E_varEntry)
                       return expTy(NULL, actual_ty(x->u.var.ty));
@@ -3143,7 +3792,7 @@
                       return expTy(NULL, Ty_Int());}
                     }
                   }
-                  case A_fieldVar:
+                  case A_fieldVar: 
                   ...
               }
               ```
@@ -3167,13 +3816,13 @@
                 switch(a->kind) {
                   ...
                   case A_letExp: {
-                    struct expty exp;
-                    A_decList d;
+                    struct expty exp; 
+                    A_decList d; 
                     S_beginScope(venv); S_beginScope(tenv);
                     for (d = a->u.let.decs; d; d=d->tail)
                       transDec(venv,tenv,d->head);
-                    exp = transExp(venv,tenv,a->u.let.body);
-                    S_endScope(tenv); S_endScope(venv);
+                    exp = transExp(venv,tenv,a->u.let.body); 
+                    S_endScope(tenv); S_endScope(venv); 
                     return exp;
                   }
                 }...
@@ -3192,8 +3841,8 @@
             ]),[
               ```c
               void transDec(S_table venv, S_table tenv, A_dec d) {
-              switch(d->kind) {
-                case A_varDec: {
+              switch(d->kind) { 
+                case A_varDec: { 
                   struct expty e = transExp(venv,tenv,d->u.var.init);
                   S_enter(venv, d->u.var.var, E_VarEntry(e.ty));
                 }
@@ -3206,11 +3855,11 @@
                 + 没有类型约束的变量声明:*_var x := exp_*,只需检查exp的类型,然后设置为x的类型,这是最简单的情况
                 + 有类型约束的变量声明:*_var x :type-id x := exp_*,需要检查exp的类型是否等价于type-id的类型,然后设置为x的类型
             ],[
-              ```c
-              void transDec(S_table venv, S_table tenv, A_dec d) {
+              ```c 
+              void transDec(S_table venv, S_table tenv, A_dec d) { 
                 ...
-                case A_typeDec: {
-                  S_enter(tenv, d->u.type->head->name, transTy(d->u.type->head->ty));
+                case A_typeDec: { 
+                  S_enter(tenv, d->u.type->head->name, transTy(d->u.type->head->ty)); 
                 }
                 ...
               }
@@ -3219,25 +3868,25 @@
               - *非递归*的类型声明检查:
                 + 类型声明:type type-id = ty
                 + 注意:左边的函数只支持长度为1的类型声明链表
-
+               
             ],[
-              ```c
-              void transDec(S_table venv, S_table tenv, A_dec d) {
+              ```c 
+              void transDec(S_table venv, S_table tenv, A_dec d) { 
                 switch(d->kind) {
                   ...
                   case A_functionDec: {
                     A_fundec f = d->u.function->head;
-                    Ty_ty resultTy = S_look(tenv, f->result);
-                    Ty_tyList formalTys = makeFormalTyList(tenv,f->params);
+                    Ty_ty resultTy = S_look(tenv, f->result); 
+                    Ty_tyList formalTys = makeFormalTyList(tenv,f->params); 
                     S_enter(venv, f->name, E_FunEntry(formalTys,resultTy));
-                    S_beginScope(venv);
+                    S_beginScope(venv); 
                     {A_fieldList l; Ty_tyList t;
                       for(l=f->params, t=formalTys; l; l=l->tail,   t=t->tail)
                         S_enter(venv,l->head->name,E_VarEntry(t->head));
-                    }
-                    transExp(venv, tenv, d->u.function->body);
-                    S_endScope(venv);
-                    break;
+                    } 
+                    transExp(venv, tenv, d->u.function->body); 
+                    S_endScope(venv); 
+                    break; 
                   }
                 ...
               ```
@@ -3288,7 +3937,7 @@
                          outset: 5pt,
                          [
                            ```Tiger
-                           type a = b
+                           type a = b 
                            type b = {i:a}
                            ```
                          ]
@@ -3302,7 +3951,7 @@
               - *递归*函数声明检查
                 + 函数声明f call g, g call f;当处理f的body时,需要调用g,但是此时g并没有出现在环境中
               - 解决方法:与之前类似:
-                + 第一遍:收集函数的header信息(function name, formal parameter list, return type)
+                + 第一遍:收集函数的header信息(function name, formal parameter list, return type) 
                 + 第二遍: 使用第一遍得到的环境,处理所有函数的body部分
             ]),[
               ```c
@@ -3335,7 +3984,7 @@
       - 感觉这一块和OS的内容有点相似
     ]
   )
-  == Overview
+  == Overview 
     - 对于compiler writer而言,程序在执行的时候运行在自己的逻辑地址空间,这个空间大致包含data和program两个部分,一个典型的布局如下:
       #align(center)[#table(
         align:center,
@@ -3346,9 +3995,9 @@
         [#sym.arrow.b\ Free Space\ #sym.arrow.t],
         [Heap,动态数据],
       )]
-    - 我们知道,每次函数f被调用,就会产生f的一个*activation*,等到函数返回的时候被销毁
+    - 我们知道,每次函数f被调用,就会产生f的一个*activation*,等到函数返回的时候被销毁 
     - 为了维护这一个功能,我们使用Stack,这是因为(简单的)函数调用的行为符合LIFO的规律
-    - 概念:Activation Record
+    - 概念:Activation Record 
       #def(
         "Activation Record",
         [
@@ -3375,7 +4024,52 @@
             - 栈帧用于控制Procedure的调用与返回,同时担任了caller和callee之间的联系功能
             - 一个典型的栈帧布局如下:
               #align(left,[#text(6pt,[
-                [图表占位]
+                #diagram(
+                  node-stroke: 1pt,
+                  brace-shape,
+                  spacing: (2em, 1.5em),
+                  
+                  node((2,1),[
+                    argument n\ 
+                    ...\
+                    argument 2\
+                    argument 1\
+                    static link
+                  ],shape:rect,width: 10em,fill: white),
+                  node(enclose: ((2,1),(2,1),(2,1)),fill:gray.lighten(60%)),
+                  node((3,1),shape:"brace", dir:right, label: [previous frame],length:9em),
+                  node((1,1),shape:"brace", dir:left, label: [*_incoming arguments_*\ caller传入,使用frame pointer读取],length:9em),
+
+                  node((2,2),[return address],width: 10em,fill: white),
+                  node((2,3),[local variables],width: 10em,fill: white),
+                  node((2,4),[temporaries],width: 10em,fill: white),
+                  node((2,5),[saved registers],width: 10em,fill: white),
+
+                  node((2,6),[
+                    argument n\ 
+                    ...\
+                    argument 2\
+                    argument 1\
+                    static link
+                  ],shape:rect,width: 10em,fill: white),
+                  node((1,6),shape:"brace", dir:left, label: [*_outgoing arguments_*\ callee传出,可能调用其他函数],length:7em),
+
+                  node(enclose: ((2,2),(2,3),(2,4),(2,5),(2,6)),shape:"brace", dir:right, label: [current frame],sep:12pt),
+
+                  node(enclose: ((2,2),(2,3),(2,4),(2,5),(2,6),(2,6)),fill: gray.lighten(60%) ),
+
+
+                  node((2,7),[
+                    .........
+                  ],shape:rect,width: 10em),
+                  node((3,7),shape:"brace", dir:right, label: [next frame],length:4em),
+                  // node((1,7),shape:"brace", dir:left, label: [incoming arguments],length:7em),
+
+
+                  edge((-2,2),(1,2),"o--|>",label: [frame pointer]),
+                  edge((-2,7),(1,7),"o--|>",label: [stack pointer]),
+                  edge((-2,3),(-2,5),"=>",label: [Address Grow Lower]),
+                )
               ])])
           ]
         )
@@ -3388,10 +4082,10 @@
   == 栈指针(Stack Pointer)
     + 函数调用时:
         - 将老FP保存在frame中
-        - FP = SP
+        - FP = SP 
         - SP = SP - size of frame
     + f退出时:
-      - SP = FP
+      - SP = FP 
       - 取回老FP
       #stick(
         [
@@ -3406,7 +4100,7 @@
       #eg(
         "使用寄存器传递参数",
         [
-          ```c
+          ```c 
           void f(int a) {
             int z = ...
             h(z);
@@ -3444,7 +4138,7 @@
                 + its address is taken (e.g., using C’s & operator),
                 + or it is accessed from a nested function
             ]
-          )
+          ) 
       ]
     )
   == 静态链接(Static Link)
@@ -3454,21 +4148,21 @@
           "Static Link",
           [
             - 假设函数定义如下:
-            ```Tiger
+            ```Tiger 
               type tree = {key: string, left: tree, right: tree}
               function prettyprint(tree: tree) : string =
                 let
                   var output := “”
-                  function write(s: string) =
+                  function write(s: string) = 
                     output := concat(output,s)
-
+                  
                   function show(n: int, t: tree) =
                     let function indent(s: string) =
                       (for i := 1 to n
                       do write(“ ”));
                       output := concat(output, s);
                       write("\n"))
-                    in if t=nil
+                    in if t=nil 
                       then indent(".")
                       else (indent(t.key));
                         show(n+1, t.left);
@@ -3488,25 +4182,33 @@
               )
             - 在上面的例子中:
               #align(left,[#text(8pt,[
+                #set table(
+                  fill: (x,y) =>
+                    if (y == 0){
+                      gray.lighten(30%)
+                    },
+                  stroke: none,
+                  align:left,
+                )
                 #table(
                   columns: (2fr,1fr),
                   [*代码*],[*说明*],
                   [
-                    ```Tiger
+                    ```Tiger 
                     type tree = {key: string, left: tree, right: tree}
                     function prettyprint(tree: tree) : string =
                       let
                         var output := “”
-                        function write(s: string) =
+                        function write(s: string) = 
                           output := concat(output,s)
-
+                        
                         function show(n: int, t: tree) =
                           let function indent(s: string) =
                             (for i := 1 to n
                             do write(“ ”));
                             output := concat(output, s);
                             write("\n"))
-                          in if t=nil
+                          in if t=nil 
                             then indent(".")
                             else (indent(t.key));
                               show(n+1, t.left);
@@ -3521,7 +4223,7 @@
                     \
                     #sym.arrow.r\show调用show,将自己的frame |pointer作为show的static\ |link
                     \ |\ |
-                    \ \
+                    \ \  
                     #sym.arrow.r\prettyprint调用show,将自己的frame pointer作为show的static link
                   ]
                 )
@@ -3536,33 +4238,33 @@
           [
             - 左边的函数
             ```Tiger
-            int f (int x, int y)
+            int f (int x, int y) 
             {
-              int m;
-              int g (int z)
+              int m; 
+              int g (int z) 
               {
-                int h () {
-                  return m+z;
+                int h () { 
+                  return m+z; 
                 }
                 return 1;
-              }
+              } 
               return 0;
             }
             ```
           ],[
             - 可以这样理解:
             ```Tiger
-            int f (link, int x, int y)
+            int f (link, int x, int y) 
             {
-              int m;
-              int g (link, int z)
+              int m; 
+              int g (link, int z) 
               {
-                int h (link) {
+                int h (link) { 
                   return link->prev->m +
-                  link->z;
+                  link->z; 
                 }
                 return 1;
-              }
+              } 
               return 0;
             }
             ```]
@@ -3579,7 +4281,7 @@
             - 每一个函数都有一个静态的嵌套深度,比如:
               #block(
                 stroke:black,
-                outset: 5pt,
+                outset: 5pt, 
                 [
                   ```
                   main                1
@@ -3593,13 +4295,13 @@
               )
           ]
         )
-      - 访问Display数组的下标i,对应深度为i的、最近访问的procedure frame,比如前面的例子中,调用indent的时候,d[2]->prettyprint,d[3]->show,d[4]->indent
+      - 访问Display数组的下标i,对应深度为i的、最近访问的procedure frame,比如前面的例子中,调用indent的时候,d[2]->prettyprint,d[3]->show,d[4]->indent 
         #note(
           [
             我推测这种规则只适用于理想情况,即不考虑多线程,不会同时存在深度相同的进程
           ]
         )
-  == Lambda lifting
+  == Lambda lifting 
     - 当g调用f的时候,将它的变量视为参数传递给f:
       #eg(
         "Lambda lifting",
@@ -3610,43 +4312,43 @@
             inset: 5pt,
             [
               ```
-              int f (int x, int y)
+              int f (int x, int y) 
               {
-                int m;
-                int g (int z)
+                int m; 
+                int g (int z) 
                 {
-                  int h () {
-                    return m+z;
+                  int h () { 
+                    return m+z; 
                   }
                   return 1;
-                }
+                } 
                 return 0;
               }
               ```],[
               ```
-              int f (int x, int y)
+              int f (int x, int y) 
               {
-                int m;
-                int g (int &m, int z)
+                int m; 
+                int g (int &m, int z) 
                 {
-                  int h (int &m, int &z) {
-                    return m+z;
+                  int h (int &m, int &z) { 
+                    return m+z; 
                   }
                   return 1;
-                }
+                } 
                 return 0;
               }
               ```
               ]
             )
           ]
-        )
+        ) 
 
-  == higher-order functions
-  == Tiger中的Frames(Frames in Tiger)
-    === Interface
+  == higher-order functions  
+  == Tiger中的Frames(Frames in Tiger) 
+    === Interface 
       - 下面是Tiger语言的Interface:
-        ```c
+        ```c 
         /* frame.h */
         typedef struct F_frame_ *F_frame;
         typedef struct F_access_ *F_access;
@@ -3659,6 +4361,14 @@
         ```
       - 这些定义给出了基本的功能要求,具体的实现由具体的机器架构实现(类似的概念我们在OS中也学过(VFS))
         #align(center,[#text(10pt,[
+          #set table(
+            fill: (x,y) =>
+              if (y == 0){
+                gray.lighten(30%)
+              },
+            stroke: (bottom:gray.lighten(30%),left:1pt,right:1pt,top:none),
+            align:left,
+            )
             #table(
               columns: (1fr,2fr),
               [接口],[说明],
@@ -3681,7 +4391,7 @@
               table.cell(colspan:2,stroke:none,[#blue1([*_F_access: 访问formal/local的变量,可能在frame或者reg中_*])]),
               table.hline(),
               [MIPS实现],[
-                ```c
+                ```c   
                 /* mipsframe.c */
                 #include "frame.h"
                 struct F_access_ {
@@ -3709,24 +4419,24 @@
                   + How the parameter will be seen from inside the function (in a register, or in a frame location);
                   + What instructions must be produced to implement the “view shift.”
               ],
-
+    
               table.hline(),
               table.cell(colspan:2,stroke:none,[#blue1([*_AccessList (F_accessList): a list of accesses_*])]),
               table.hline(),
               [F_accessList.head],[第一个access],
               [F_accessList.tail],[剩余的access]
-            )
+            ) 
           ])])
 
-    === 局部变量(Local Variables)
+    === 局部变量(Local Variables) 
       - 有一些变量保存在frame中,有些保存在register中
         + 如果要在frame中创建新的local variable,需要调用F_access F_allocLocal(F_frame f, bool escape)
         + 传入参数escape表示是否escape,True返回InFrame access,否则返回InReg access
-      - 生命周期
+      - 生命周期 
         + 在处理过程中,遇到变量声明时,allocLocal会被调用,将新的空间与名称v相关联
         + 遇到end(closing brace)的时候,将空间与名称解除绑定,但是空间还是保留下来,这就意味着,每一个声明的变量都有一个单独的“frame slot”
       - 优化存储:使用尽可能少的寄存器表示临时变量
-
+    
     === Temporaries and Labels
       - The compiler’s semantic analysis phase will want to choose registers for parameters and local variables, and choose machine-code addresses for procedure bodies.
       - But it is too early to determine them exactly.
@@ -3735,20 +4445,20 @@
       - Label: some machine-language location whose exact address is yet to be determined
       + Temps : abstract names for local variables
       + Labels: abstract names for static memory addresses
-      ```c
+      ```c   
       /* temp.h */
       typedef struct Temp_temp_ *Temp_temp;
       Temp_temp Temp_newtemp(void);
-
+      
       typedef S_symbol Temp_label;
       Temp_label Temp_newlabel(void);
       Temp_label Temp_namedlabel(string name);
       string Temp_labelstring(Temp_label s);
-
+      
       typedef struct Temp_tempList_ *Temp_tempList;
       struct Temp_tempList_ {Temp_temp head; Temp_tempList tail;}
       Temp_tempList Temp_TempList(Temp_temp head, Temp_tempList tail);
-
+      
       typedef struct Temp_labelList_ *Temp_labelList;
       struct Temp_labelList_{Temp_label head; Temp_labelList tail;}
       Temp_labelList Temp_LabelList(Temp_label head, Temp_labelList tail);
@@ -3759,19 +4469,22 @@
       - We need not care where variables are exactly stored.
       - The Translate module augments this by handling the notion of nested scopes (via static links), providing the interface translate.h to the Semant module.
         #align(center,[#text(10pt,[
+          #set table(
+            stroke:none 
+          )
           #table(
-            columns:(1fr,)*3,
+            columns:(1fr,)*3, 
             table.cell(colspan:3,stroke:black,[Semant.c]),
             table.cell(colspan:3,[Translate.h]),
             table.cell(colspan:3,stroke:black,[Translate.c]),
             [frame.h],[],[tamp.h],
-            table.cell(stroke:black,[#sym.mu\frame.c]),[],table.cell(stroke:black,[temp.c]),
+            table.cell(stroke:black,[#mu\frame.c]),[],table.cell(stroke:black,[temp.c]),
           )
         ])])
         - translate层的作用:管理局部变量和静态函数
         - 为每一个formal/local/function维护Tr_level
       - 接口描述:
-        ```c
+        ```c    
         /* translate.h */
         typedef struct Tr_access_ *Tr_access;
         typedef ... Tr_accessList ...
@@ -3781,7 +4494,7 @@
         U_boolList formals);
         Tr_accessList Tr_formals(Tr_level level);
         Tr_access Tr_allocLocal(Tr_level level, bool escape);
-
+        
         /* new versions of VarEntry and FunEntry */
         struct E_enventry_ {
           enum {E_varEntry, E_funEntry} kind;
@@ -3796,7 +4509,7 @@
         Ty_tyList formals, Ty_ty result);
 
         /* inside translate.c */
-        struct Tr_access_ {Tr_level level; F_access access;};
+        struct Tr_access_ {Tr_level level; F_access access;}; 
         ```
         #note(
           [
@@ -3806,7 +4519,7 @@
       - 静态链接
         - 将其视为parameter,使用寄存器将静态链接传递并存入frame
       - 跟踪level
-        ```c
+        ```c    
         /* translate.h */
         typedef struct Tr_access_ *Tr_access;
         typedef ... Tr_accessList ...
@@ -3819,8 +4532,8 @@
         ```
         - Tr_outermost:返回最外层的level,该level是Tiger主程序的位置,它还包括了所有的library functions,这些function并没有frame或者formal parameter list
 = Intermediate Code 中间语言
-  == Overview
-    - 概念:中间表示(IR)
+  == Overview 
+    - 概念:中间表示(IR) 
       #def(
         "Intermediate Representation",
         [
@@ -3828,11 +4541,11 @@
           - IR是一种抽象的机器语言,它并不依赖于具体的机器,而是依赖于抽象的指令集
           - 不同的编译器采用不同形式的IR,比如Tiger Compiler使用了IR*树*
           - 一个编译器可以使用多层IR作为中间表示
-        ]
+        ] 
       )
       - 下面介绍IR树的实现
-  == IR树(IR tree)
-    === 概念
+  == IR树(IR tree) 
+    === 概念 
       - 帮助我们生成目标代码,一个好的IR需要:
         + 方便从AST生成
         + 方便翻译为机器语言
@@ -3843,6 +4556,14 @@
     === IR tree节点
       - 接下来我们将使用以下的IR树节点:
         #align(center,[#text(10pt,[
+          #set table(
+            fill: (x,y) =>
+              if (y == 0){
+                gray.lighten(30%)
+              },
+            stroke: (bottom:gray.lighten(30%),left:1pt,right:1pt,top:none),
+            align:left,
+            )
             #table(
               columns: (1fr,2fr),
               [节点类型],[说明],
@@ -3872,10 +4593,10 @@
               [CJUMP(o,e1,e2,t,f)],[条件跳转,o为比较符,e1,e2为比较值,t和f为label,对应的是结果为真和假的情况],
               [SEQ(s1,s2)],[连接statements,先执行s1,再执行s2],
               [LABEL(n)],[定义一个名称为n的常量,n的值为当前机器语言的地址(LABEL定义n,NAME使用n)]
-            )
+            ) 
           ])])
-  == 将AST转为IRT(AST to IR tree)
-    === 概念
+  == 将AST转为IRT(AST to IR tree) 
+    === 概念 
       - 输入:抽象语法表达式(A_xx开头)
       - 输出:IR tree(T_xx开头)
     === 翻译表达式
@@ -3884,14 +4605,14 @@
         + 没有返回值的(比如statement)
         + 返回值为bool的表达式(表示为一个条件跳转)
       - C语言定义翻译所需的函数
-        ```c
+        ```c 
         typedef struct Tr_exp_ *Tr_exp;
         struct Cx { patchList trues; patchList falses; T_stm stm;};
-        struct Tr_exp_ {
+        struct Tr_exp_ { 
           enum { Tr_ex, Tr_nx, Tr_cx } kind;
-          union {
+          union { 
             T_exp ex;
-            T_stm nx;
+            T_stm nx; 
             struct Cx cx; } u;
         };
         static Tr_exp Tr_Ex ( T_exp ex);
@@ -3907,21 +4628,69 @@
           [
             - 为了翻译“a>b|c\<d”,需要画出其IR树,先将其分解,然后拼接:
               + 先翻译a>b:使用的节点为CJUMP(o,e1,e2,t,f),这5个参数我们只知道前3个,不知道为真的时候跳转到哪里,就先使用nullt占位,为假的时候,需要比较c和d,先假设跳转到z:
-                [图表占位]
+                #tree(
+                  "CJUMP",
+                  [GT],
+                  [a],
+                  [b],
+                  [Nullt],
+                  [z]
+                )
               + 再翻译c\<d,同样不知道为真/伪的时候跳转的地方,都先占位
-                [图表占位]
+                #tree(
+                  "CJUMP",
+                  [LT],
+                  [c],
+                  [d],
+                  [Nullt],
+                  [Nullf]
+                )
               + z是一个label,表示这个地方是比较c和d的地方
-                [图表占位]
-              + 使用SEQ将statement将3个statement串起来:\ \ \ \ \ \
-                [图表占位]
+                #tree(
+                  "LABEL",
+                  [z]
+                )
+              + 使用SEQ将statement将3个statement串起来:\ \ \ \ \ \ 
+                #tree(
+                  "SEQ",
+                  [
+                    #tree(
+                      "CJUMP",
+                      [GT],
+                      [a],
+                      [b],
+                      [Nullt],
+                      [z]
+                    )
+                  ],
+                  [
+                    #tree(
+                      "SEQ",
+                      [
+                        #tree(
+                          "LABEL",
+                          [z]
+                        )],
+                      [ #tree(
+                          "CJUMP",
+                          [LT],
+                          [c],
+                          [d],
+                          [Nullt],
+                          [Nullf]
+                        )
+                      ]
+                    )
+                  ]
+                )
           ]
         )
 
         -  翻译成C语言就是:
-          ```c
+          ```c 
           Temp_label z = Temp_newlabel ( );
           T_stm  s1 = T_Seq(T_Cjump(T_gt,a,b,  NULLt, z),
-                        T_Seq (T_Label (z),
+                        T_Seq (T_Label (z), 
                           T_Cjump (T_lt,c,d, NULLt, NULLf )));
           ```
       - 前面的例子中,我们并不知道a>b为真或c\<b为真假时的跳转地址,所以使用了占位符暂时替代了那些位置,为了方便之后能够替换占位的destination,使用patch list技术,使用true/false patch list追踪所有待填充的占位符,等到真实的地址确定后,再将Nullt/Nullf替换为真正的地址(backpatching)
@@ -3930,13 +4699,13 @@
           "Patch List",
           [
             - 定义:
-              ```c
+              ```c 
               typedef struct patchList_ * patchList;
               struct patchList_ { Temp_label *head; patchList tail; };
               static patchList patchList(Temp_label *head, patchList tail);
               ```
             - 在前面的例子中,得到IR树节点(SEQ节点)后,我们再将它和patchlist打包为Tr_Cx节点:
-            ```c
+            ```c 
             patchList trues = PatchList(
               &s1->u.SEQ.left->u.CJUMP.true,
               PatchList(&s1->u.SEQ.right->u.SEQ.right->u.CJUMP.true, NULL));
@@ -3948,7 +4717,7 @@
             ```
           ]
         )
-
+        
     === 表达式的转换
       - 有时候我们需要将一个表达式转为等价的其他类型表达式,比如:
         #eg(
@@ -3963,7 +4732,7 @@
           [
             - 3种表达式的转换函数:
               ```c
-              static T_exp unEx(Tr_exp e);
+              static T_exp unEx(Tr_exp e); 
               static T_stm unNx(Tr_exp e);
               static struct Cx unCx(Tr_exp e);
               ```
@@ -3971,17 +4740,25 @@
           ]
         )
         - 这样,前面的Tiger代码可以翻译为:
-          ```c
+          ```c 
           e = Tr_Cx (trues, falses, stm)
           MOVE (TEMP(flag), unEx(e))
           ```
         - 下面来实现函数,以unEx为例:
           #align(left,[#text(8pt,[
+            #set table(
+              fill: (x,y) =>
+                if (y == 0){
+                  gray.lighten(30%)
+                },
+              stroke: none,
+              align:left,
+            )
             #table(
               columns: (2fr,1fr),
               [*代码*],[*说明*],
               [
-                ```c
+                ```c 
                 static T_exp unEx(Tr_exp e) {
                   switch (e->kind) {
                     case Tr_ex:
@@ -4006,7 +4783,7 @@
                 + 对于Ex类型,直接返回e->u.ex
                 + 对于nx类型,先执行e->u.nx,然后返回0
                 + 对于Cx类型,先生成一个临时变量r,然后生成两个label,t和f,分别承接了Cx对应的跳转位置,然后将r的值设置为1,然后执行Cx中的语句,如果Cx为真,会跳转至t,此时不做任何改变,返回值,也就是r的值为1,否则跳转至f,这里将r的值设置为0,最后返回r的值,使用C语言描述为:
-                  ```c
+                  ```c 
                   if Cx
                     return 1;
                   else
@@ -4016,13 +4793,92 @@
               ]
             )
           ])])
-          #text(7pt)[[图表占位]]
+#pagebreak()
+          #text(7pt)[#tree(
+            "ESEQ",
+            [
+              #tree(
+                "MOVE",
+                [
+                  #tree(
+                    "TEMP",
+                    [r\ r默认值为1]
+                  )
+                ],
+                [
+                  #tree(
+                    "CONST",
+                    [1]
+                  )
+                ]
+              )
+            ],[
+              #tree(
+                "ESEQ",
+                [
+                  *_e->u.cx.stm_*\
+                  (这个stm会在结束后\ 
+                  跳转至t/f label)
+                ],
+                [
+                  #tree(
+                    "ESEQ",
+                    [
+                      #tree(
+                        "LABEL",
+                        [f\ (cx为false\ 会执行后面的MOVE,将r设为0)]
+                      )
+                    ],
+                    [
+                      #tree(
+                        "ESEQ",
+                        [
+                          #tree(
+                            "MOVE",
+                            [
+                              #tree(
+                                "TEMP",
+                                [r]
+                              )
+                            ],
+                            [
+                              #tree(
+                                "CONST",
+                                [0]
+                              )
+                            ]
+                          )
+                        ],
+                        [
+                          #tree(
+                            "ESEQ",
+                            [
+                              #tree(
+                                "LABEL",
+                                [t\ (cx为true\ 会直接跳转至此,r仍为1)]
+                              )
+                            ],
+                            [
+                              #tree(
+                                "TEMP",
+                                [r]
+                              )
+                            ]
+                          )
+                        ]
+                      )
+                    ]
+                  )
+                ]
+              )
+            ]
+          )]
           - 执行过程为:
             #grid(
               columns: 3,
               inset: 5pt,
               [
-                ```
+                ```   
                 MOVE(TEMP r, 1)
                 Cx
                 LABEL(f)
@@ -4046,13 +4902,35 @@
                 ```
               ]
             )
-
-
-    === 简单变量 Simple Variable
-      - 如果在栈帧中声明了一个变量v,我们需要将它转为IR tree:
+            
+          
+    === 简单变量 Simple Variable 
+      - 如果在栈帧中声明了一个变量v,我们需要将它转为IR tree: 
         + 这个变量需要通过MEM来访问,MEM需要的地址通过当前的栈指针和常数k相加得到
       // #pagebreak()
-        [图表占位]
+        #tree(
+          "MEM",
+          [
+            #tree(
+              "BINOP",
+              [
+                PLUS
+              ],
+              [
+                #tree(
+                  "TEMP",
+                  [fp\ 栈帧指针寄存器]
+                )
+              ],
+              [
+                #tree(
+                  "CONST",
+                  [k\ 常数k,v在frame中的offset]
+                )
+              ]
+            )
+          ]
+        )
       - 假设机器上的数据都是一个word大小,word大小根据机器架构而定
       - 这一段没听课不知道什么意思:
         - The interface between Semant and Translate
@@ -4062,7 +4940,26 @@
         - Tr_Exp Tr_simpleVar (Tr_Access, Tr_Level);
 
       - 方便起见,将其简写为:
-        [图表占位]
+        #tree(
+          "MEM",
+          [
+            #tree(
+              "+",
+              [
+                #tree(
+                  "TEMP",
+                  [fp]
+                )
+              ],
+              [
+                #tree(
+                  "CONST",
+                  [k]
+                )
+              ]
+            )
+          ]
+        )
         - 删除了BINOP,直接将fp与k相加
       - 为了获取fp和word size,特地在栈帧中存储这两个值:
         ```c
@@ -4087,13 +4984,13 @@
             ]
           )
 
-    === 数组变量
+    === 数组变量 
       - 在Pascal中,数组赋值语句会将整个数组,包括里面的内容进行复制;在C中,数组变量是常量,无法进行赋值,然而可以将指针常量赋值给指针变量,Tiger(/Java/ML)语言中,数组变量以指针的形式运作,可以赋值给数组变量
         #eg(
           "Tiger中的数组变量",
           [
             - 使用t_a[n] of i来构建数组
-            ```Tiger
+            ```Tiger 
             let
               type intArray = array of int
               var a:= intArray[12] of 0
@@ -4102,9 +4999,9 @@
             end
             ```
             + t_a是array type的名称
-            + n是元素个数
+            + n是元素个数 
             + i是每个元素的初值
-            - 上面的例子中,先定义一个数组类型:intArray,然后创建2个数组
+            - 上面的例子中,先定义一个数组类型:intArray,然后创建2个数组 
             - 赋值后,a指向b的第一个元素7,自己原来的12个元素被丢弃
             - Record类型的值也类似,并不会进行深拷贝,只是指针赋值
             - 在C语言中,这种赋值不合法;在Pascal中,a指向的地址空间不变,但是地址空间存储的值变成了7
@@ -4116,7 +5013,7 @@
           现在我们能够理解为什么所有变量都是一个字长了,因为不会进行深拷贝
         ]
       )
-    === Structured L-values
+    === Structured L-values 
       - 左值与右值
         #def(
           "L-value and R-value",
@@ -4138,7 +5035,7 @@
         - T_exp T_Mem(T_exp, int size);
         - Mem(+(TEMP fp,CONST kn), S)
         - S 表示将要访问/存储的物体大小
-    === 处理数组元素和记录域
+    === 处理数组元素和记录域 
       - 给定数组基地址和偏移量,可以计算出数组元素的地址
         #eg(
           "Array Element Address",
@@ -4159,27 +5056,77 @@
             inset: 15pt,
             [
               - 访问了首元素
-              [图表占位]
-
+              #tree(
+                "MEM",
+                [
+                  #tree(
+                    "+",
+                    [
+                      TEMP fp
+                    ]
+                    ,[
+                      CONST k
+                    ]
+                  )
+                ]
+              )
+              
             ],[
               - 获得数组基地址
-              [图表占位]
+              #tree(
+                "+",
+                [
+                  TEMP fp
+                ],[
+                  CONST k
+                ]
+              )
             ]
           )])
         + Tiger语言中:所有的record/array value都以指针的形式存在,这就意味着,因此为了获得数组的首地址,我们需要访问该array的指针指向的地址,来获得数组的基地址,然后再加上偏移量,访问数组元素的语句翻译为IR tree如下:
-        [图表占位]
+        #tree(
+          "MEM",
+          [
+            #tree(
+              "+",
+              [
+                #tree(
+                  "MEM\n(MEM(e)为a的基地址)",
+                  [
+                    e
+                  ]
+                )
+              ],[
+                #tree(
+                  "BINOP",
+                  [
+                    MUL
+                  ],
+                  [
+                    i
+                  ],[
+                    #tree(
+                      "CONST",
+                      [W]
+                    )
+                  ]
+                )
+              ]
+            )
+          ]
+        )
         #note(
           [
             - 在运算中,左值并不能套上MEM,因为是要向它的地址写入
             - 而为了方便,我们在构建IR树的时候都套上MEM,等到实际使用的时候根据它在表达式中的位置确定是store还是load
           ]
         )
-    === 算数
+    === 算数 
       - Tiger中的算数表达式有以下特点:
         #def(
           "算数表达式",
           [
-            - 每一个算符对应一个Tree operator
+            - 每一个算符对应一个Tree operator 
             - 没有单目运算符,使用0-n表示-n,使用0xorn表示逻辑取反
             - 没有浮点数
           ]
@@ -4201,6 +5148,14 @@
       - 处理if-else表达式:
         + 首先假设有一个语句为 `if e1 then e2 else e3`,以下是一个可以实现它的方法:
           #align(center,[
+            #set table(
+              fill:(x,y)=>
+                if y == 0 {
+                  gray.lighten(30%)
+                }, 
+                stroke: none,
+                align:left,
+            )
             #table(
               columns: (1fr,2fr),
               [*代码*],[*说明*],
@@ -4219,7 +5174,7 @@
                 ...
                 ```
               ],[
-                - e1 : Cx expression;
+                - e1 : Cx expression; 
                 - e2 and e3 : Ex expressions
                 - apply unCx to e1
                 - apply unEx to e2 and e3
@@ -4232,14 +5187,14 @@
             )
           ])
         + 这种方法的问题在于,如果e2,e3都是“statement”,UnEX会被调用,但是最好还是使用特殊的方法特别处理;而如果e2和e3都是Cx表达式,unEX会生成很多jump/label,造成浪费
-          ```c
+          ```c  
           case Tr_cx: {
             Temp_temp r = Temp_newtemp( );
             Temp_label t = Temp_newlabel( ), f= Temp_newlabel( );
             doPatch(e->u.cx.trues, t);
             doPatch(e->u.cx.falses, f);
             return T_Eseq(T_move(T_Temp(r),T_Const(1)),
-              T_Eseq(e->u.cx.stm,
+              T_Eseq(e->u.cx.stm, 
                 T_Eseq(T_Label(f),
                   T_Eseq(T_Move(T_Temp(r), T_Const(0)),
                     T_Eseq(T_Label(t), T_Temp(r))))));
@@ -4251,7 +5206,56 @@
         - 翻译`if x<5 then a>b else 0`
         - 结果:`SEQ(s1(z,f), SEQ(LABEL Z, s2(t,f)))`
         - tree:
-          [图表占位]
+          #tree(
+            "SEQ",
+            [
+              #tree(
+                "CJUMP", 
+                [
+                  LT
+                ],[
+                  x
+                ],[
+                  #tree(
+                    "CONST",
+                    [5]
+                  )
+                ],[
+                  z
+                ],[
+                  f
+                ]
+              )
+            ],[
+              #tree(
+                "SEQ",
+                [
+                  #tree(
+                    "LABEL", 
+                    [
+                      z
+                    ]
+                  )
+                ],
+                [
+                  #tree(
+                    "CJUMP", 
+                    [
+                      GT
+                    ],[
+                      a
+                    ],[
+                      b
+                    ],[
+                      t
+                    ],[
+                      f
+                    ]
+                  )
+                ],
+              )
+            ]
+          )
         - 为什么不用一个大的JUMP节点? - 避免层级过多
       ]
     )
@@ -4261,14 +5265,14 @@
           "while",
           "condition",
           [
-            test:\
+            test:#i\
               if not(condition) goto done \
               body \
-              goto test \
-            done:
+              goto test #d\
+            done: 
           ]
         )
-
+        
       - 为了处理循环体中的break语句,我们向transExp结构中添加称为*_break_*的成员变量,用于跟踪最近的enclosing loop对应的done label,当遇到break的时候,就使用JUMP跳转至*_break_*对应的label
     === for表达式
       - 一个典型的for表达式结构为:
@@ -4285,10 +5289,10 @@
           "for",
           "i = lo to hi",
           [
-            let var i := lo \
-                var limit := hi \
-            in while i <= limit \
-                do (body; i:= i+1) \
+            let var i := lo #i\
+                var limit := hi #d\
+            in while i <= limit #i\
+                do (body; i:= i+1) #d\
             end
           ]
         )
@@ -4303,11 +5307,11 @@
                   if lo > hi goto done\
                   i := lo\
                   limit := hi\
-                  test: \
+                  test: #i\
                     body \
                     if i >= limit goto done \
                     i := i+1 \
-                    goto test \
+                    goto test #d\
                   done:
                 ]
               )
@@ -4321,21 +5325,29 @@
         - lf:函数f的标签
         - sl: static link
         - e1,e2,...,en: 参数列表
-    === 翻译声明
-      \
+    === 翻译声明 
+      \ 
       #stick(
         [
           - 调用transDec函数会在frame data结构中产生副作用
         ]
       )
-      ==== 变量声明
+      ==== 变量声明 
         - 对于在函数体中声明的变量,需要为其在*frame*中保留一个位置(*_FP+offset_*)
         - 除此以外,还需要:
-          + 更新*_value/type environment_*
+          + 更新*_value/type environment_* 
           + 如果进行了初始化操作,那么transDec函数需要为该变量添加一个赋值语句,这个赋值需要在body(let...in...end)之前执行
-      ==== 函数声明
+      ==== 函数声明 
         - 在frame中,调用transDec会产生一片新的区域,其结构如下:
           #align(center,[
+              #set table(  
+                fill:(x,y)=>
+                  if y == 0 {
+                    gray.lighten(30%)
+                  }, 
+                  stroke: none,
+                  align:left,
+              )
               #table(
                 columns:3,
                 table.cell(colspan:2,[*结构*]),table.vline(),[*说明*],
@@ -4361,15 +5373,23 @@
             ]
           )
 
-      ==== 其他
+      ==== 其他 
         - If transDec is applied to function and type declarations, the result will be a “no-op” expression, such as EXP(CONST(0))
-= Canonical IR 规范中间表示(Basic Block&Trace)
-  == Overview
+= Canonical IR 规范中间表示(Basic Block&Trace)    
+  == Overview 
     - 首先我们回顾一下之前所学:
       #sum(
         [
           - 我们已经将AST转为IR,接下来将学习如何将IR转为汇编指令,然而这两者之间还有一个#red1([*标准化*])的过程:
             #align(center,[
+              #set table(
+                fill:(x,y)=>
+                  if y == 1 or y == 3 or y == 5  or y == 7 or y == 9 {
+                    blue.lighten(30%)
+                  }, 
+                  stroke: none,
+                  align:center,
+              )
               #table(
                 columns:(1fr,)*3,
                 table.cell(colspan:3,[#text(12pt)[*之前的内容*]]),
@@ -4385,13 +5405,17 @@
               )
             ])
         ]
-      )
+      ) 
     - 有了IR,理论上我们能将其翻译为大部分的汇编指令,当然,前提是IR代码操作和汇编指令是一一对应的;然而,当前IR的形式(树结构)会导致一些问题:*mismatch*和*性能问题*
       #eg(
-      "目前IR的缺陷",
+      "目前IR的缺陷", 
       [
         + 在if语句中,我们通常会使用两个跳转标签,但是我们更喜欢一个跳转,也就是:在进行条件计算后,马上就是false label,因此之用一个跳转指令:
           #align(center,[
+             #set table(  
+              stroke:none,
+              align:center+horizon,
+            )
             #table(
               columns:3,
               table.cell(
@@ -4426,34 +5450,50 @@
         + ESEQ的返回值严重依赖于执行顺序:
           - 回顾ESEQ:ESEQ(s,e):连接语句和表达式,先执行s获得副作用,再计算e,e的结果就是ESEQ的值
           - 当ESEQ与其他的表达式相邻时,子树的运算顺序就至关重要:
-            [图表占位]
+            #tree(
+              "BINOP",
+              [
+                op
+              ],[
+                e1(a + 5)
+              ],[
+                #tree(
+                  "ESEQ",
+                  [
+                    s(a = 5)
+                  ],[
+                    e2
+                  ]
+                )
+              ]
+            )
           - 在上面的IR树中,如果s中的语句改变的e2的值,那么就会改变原来的BINOP的结果,CALL节点也有相似的问题
         + 我们的目标是:可以任意改变一个表达式子式的运算顺序,但是不影响最终的运算结果
         + 当使用函数调用作为另外一个函数的参数时(比如`CALL(f, [e1, CALL(g, [e2, ...])])`),如果使用固定的一套寄存器(比如r1,r2,...,rn)来传递参数,那么会导致寄存器的覆写(e1,写入r1,作为f的参数,然而马上将r1覆写为e2,作为g的参数)
-      ]
+      ]      
     )
     - 现在我们将通过三个步骤消除以上的问题:
       + 通过*重写tree*,得到一个规范化的树(Canonical IR),消除SEQ/ESEQ节点,这会解决问题2和3
       + 将IR分为多个*基本块*,并调整顺序,使得中间没有跳转和标签
       + 将基本块按顺序分组为traces,使得CJUMP后面立即跟上*false label*,并删除一些jump,这会解决问题1
   == 第一步:重写IR树(Rewriting IR Tree)
-    === canonical tree
-      - 概念
+    === canonical tree 
+      - 概念 
         #def(
-          "规范化的IR树由以下性质定义",
-          [
-            + 不包含ESEQ和SEQ节点
+          "规范化的IR树由以下性质定义", 
+          [ 
+            + 不包含ESEQ和SEQ节点 
             + CALL节点的父节点要么是EXP要么是MOVE(TEMP t,...)
           ]
         )
       - 由此,我们可以推导出以下性质:
         #theo(
-          "性质",
+          "性质", 
           [
             + 每一个canonical tree都是包含最多一个statement node(root node),其他的都是expression node
             + CALL node的子节点不可能也是CALL node
           ],[
-            + 推论:CALL node的父节点一定是root node
+            + 推论:CALL node的父节点一定是root node 
             + 推论:最多只有一个CALL node
           ]
         )
@@ -4463,8 +5503,8 @@
             - 在这个部分,我们将把IR的树形结构转为线性结构,线性结构自然地说明了各个statement之间执行的顺序,而IR树需要通过SEQ/ESEQ节点来连接语句以维持顺序,重写IR树本质上就是通过分析原先IR树中statement/expression的依赖关系,重新排列statement的执行顺序,使得不需要借助ESEQ/SEQ节点规定执行顺序
           ]
         )
-    === 消除ESEQ
-      - *基本思想*:将ESEQ不断向上提,直到能够变为SEQ节点:
+    === 消除ESEQ  
+      - *基本思想*:将ESEQ不断向上提,直到能够变为SEQ节点:  
         #eg(
           "两个例子",
           [
@@ -4473,14 +5513,42 @@
               columns:3,
               inset: 5pt,
               [
-                [图表占位]
+                #tree(
+                  "ESEQ",
+                  [
+                    s1
+                  ],[
+                    #tree(
+                      "ESEQ",
+                      [
+                        s2
+                      ],[
+                        e
+                      ]
+                    )
+                  ]
+                )
                 - ESEQ(s1, ESEQ(s2, e))
                 - 执行顺序:s1, s2, e
                 - 返回值:e
               ],[
                 #sym.arrow.r.double
               ],[
-                [图表占位]
+                #tree(
+                  "ESEQ",
+                  [
+                    #tree(
+                      "SEQ",
+                      [
+                        s1
+                      ],[
+                        s2
+                      ]
+                    )
+                  ],[
+                    e
+                  ]
+                )
                 - ESEQ(SEQ(s1, s2), e)
                 - 执行顺序:s1, s2, e
                 - 返回值:e
@@ -4491,14 +5559,46 @@
               columns:3,
               inset: 5pt,
               [
-                [图表占位]
+                #tree(
+                  "BINOP",
+                  [
+                    op
+                  ],[
+                    e1
+                  ],[
+                    #tree(
+                      "ESEQ",
+                      [
+                        s
+                      ],[
+                        e2
+                      ]
+                    )
+                  ]
+                )
                 - BINOP(op, e1, ESEQ(s, e1),e2)
                 - 执行顺序:s, e1, e2
                 - 返回值:BINOP(op, e1, e2)
               ],[
                 #sym.arrow.r.double
               ],[
-                [图表占位]
+                #tree(
+                  "ESEQ",
+                  [
+                    s
+                  ],[
+                    #tree(
+                      "BINOP",
+                      [
+                        op
+                      ],[
+                        e1
+                      ],[
+                        e2
+                      ]
+                    )
+                  ]
+                )
                 - ESEQ(s, BINOP(op, e1, e2))
                 - 执行顺序:s, e1, e2
                 - 返回值:BINOP(op, e1, e2)
@@ -4518,15 +5618,87 @@
               columns:(1fr,)*3,
               inset: 5pt,
               [
-                [图表占位]
+                #tree(
+                  "BINOP",
+                  [
+                    op
+                  ],[
+                    e1
+                  ],[
+                    #tree(
+                      "ESEQ",
+                      [
+                        s
+                      ],[
+                        e2
+                      ]
+                    )
+                  ]
+                )
                 - 原结构:BINOP(op, e1, ESEQ(s, e2))
                 - 执行顺序:e1, s, e2
               ],[
-                [图表占位]
+                #tree(
+                  "ESEQ",
+                  [
+                    s
+                  ],[
+                    #tree(
+                      "BINOP",
+                      [
+                        op
+                      ],[
+                        e1
+                      ],[
+                        e2
+                      ]
+                    )
+                  ]
+                )
                 - 错误的结构:ESEQ(s, BINOP(op, e1, e2))
                 - 执行顺序:s, e1, e2,s可能改变e1的值,因此需要保存e1的值
               ],[
-                [图表占位]
+                #tree(
+                  "ESEQ",
+                  [
+                    #tree(
+                      "MOVE",
+                      [
+                        #tree(
+                          "TEMP",
+                          [
+                            t
+                          ]
+                        )
+                      ],[
+                        e1
+                      ]
+                    )
+                  ],[
+                    #tree(
+                      "ESEQ",
+                      [
+                        s
+                      ],[
+                        #tree(
+                          "BINOP",
+                          [
+                            op
+                          ],[
+                            #tree(
+                              "TEMP",
+                              [
+                                t
+                              ]
+                            )
+                          ],[
+                            e2
+                          ]
+                        )
+                      ]
+                    )
+                  ]
+                )
                 - 正确的结构:ESEQ(MOVE(TEMP t, e1), ESEQ(s, BINOP(op, TEMP t, e2)))
                 - 执行顺序:e1, s, e2,s不改变t的值
               ]
@@ -4568,7 +5740,7 @@
               - 其余都认为不可交换
             - 实现:
               ```c
-              static bool isNop(T_stm x) {
+              static bool isNop(T_stm x) { 
                 return x->kind == T_EXP && x->u.EXP->kind == T_CONST;
               }
               static bool commute(T_stm x, T_exp y){
@@ -4586,39 +5758,154 @@
             - 给定一个子表达式集合[e1, e2, ESEQ(s, e3)]
             - 将语句s提取出来,然后更新集合:
             #align(center,[#text(6pt)[
+              #set table(
+                stroke:black,
+              )
               #table(
                 columns:4,
                 table.cell(colspan:2,rowspan:2,[*_commute(s,e)_*],fill:gray.lighten(30%)),table.cell(colspan:2,[e1]),
                 [true],[false],
                 table.cell(rowspan:2,[e2]),[true],
                 [(s;[e1,e2,e3])\
-                  [图表占位]
+                  #tree(
+                    "ESEQ",
+                    [
+                      s
+                    ],[
+                      e1,e2,e3
+                    ]
+                  )
                 ],[(SEQ(MOVE(t1, e1), s);\ [TEMP(t1), e2, e3])\
-                  [图表占位]
+                  #tree(
+                    "ESEQ",
+                    [
+                      #tree(
+                        "SEQ",
+                        [
+                          #tree(
+                            "MOVE",
+                            [
+                              TEMP t1
+                            ],[
+                              e1
+                            ]
+                          )
+                        ],[
+                          s
+                        ]
+                      )
+                    ],[
+                      t1,e2,e3
+                    ]
+                  )
                 ],
                 [false],[(SEQ(MOVE(t2, e2), s);\ [e1, TEMP(t2), e3])\
-                  [图表占位]
+                  #tree(
+                    "ESEQ",
+                    [
+                      #tree(
+                        "SEQ",
+                        [
+                          #tree(
+                            "MOVE",
+                            [
+                              TEMP t2
+                            ],[
+                              e2
+                            ]
+                          )
+                        ],[
+                          s
+                        ]
+                      )
+                    ],[
+                      e1,t2,e3
+                    ]
+                  )
                 ],[(SEQ(MOVE(t1, e1), SEQ(MOVE(t2, e2), s));\ [TEMP(t1), TEMP(t2), e3])\
-                  [图表占位]
+                  #tree(
+                    "ESEQ",
+                    [
+                      #tree(
+                        "SEQ",
+                        [
+                          #tree(
+                            "MOVE",
+                            [
+                              TEMP t1
+                            ],[
+                              e1
+                            ]
+                          )
+                        ],[
+                          #tree(
+                            "SEQ",
+                            [
+                              #tree(
+                                "MOVE",
+                                [
+                                  TEMP t2
+                                ],[
+                                  e2
+                                ]
+                              )
+                            ],[
+                              s
+                            ]
+                          )
+                        ]
+                      )
+                    ],[
+                      t1,t2,e3
+                    ]
+                  )
                 ]
               )
             ]])
           ]
         )
-    === 将CALL节点移动至顶部
+    === 将CALL节点移动至顶部 
       - 之前提到,CALL节点可以作为一个子表达式,比如BINOP(PLUS, CALL(...), CALL(...)),然而,每个函数调用都将其返回值存储在同一个寄存器中(TEMP(RV)),因此第二个CALL会抹去第一个CALL的返回值
       - 解决方式很简单,那就是将CALL的返回值存储到一个临时变量中,然后将这个临时变量(ESEQ)作为参数传递给父节点:
         - CALL(f, args) -> ESEQ(MOVE(TEMP t, CALL(f, args)), TEMP t)
 
-    === 消除SEQ节点
+    === 消除SEQ节点 
       - 执行了之前的重写后,我们将会得到一个树,这个树中所有的SEQ节点都会靠近根节点
       - 接下来我们将SEQ节点全部移动到右子树上,很简单:
-        [图表占位]
+        #tree(
+            "SEQ",
+            [s1],[
+              #tree(
+                "SEQ",
+                [s2],[
+                  #tree(
+                    "SEQ",
+                    [s3],[
+                      #tree(
+                        "SEQ",
+                        [s4],[
+                          ...
+                        ]
+                      )
+                    ]
+                  )
+                ]
+              )
+            ]
+          )
       - 于是轻而易举地提取得到一个线性的statement序列s1,s2,s3,s4,...,sn,每个statement都不包含SEQ/ESEQ节点
     #sum(
       [
         - 下面的表总结了重写IR树的规则:
         #align(center,[#text(8pt)[
+          #set table(
+            fill:(x,y)=>
+              if y == 0{
+                gray.lighten(30%)
+              }, 
+            stroke:(bottom:black,top:none,left:none,right:none),
+            align:center+horizon,
+          )
           #table(
             columns:2,
             [
@@ -4654,14 +5941,14 @@
         ]
       )
     - 我们无法预测实际程序的执行情况,无法画出完全准确的控制流,我们只能根据代码的性质,将“连接得更紧”的指令分组
-    === 基本块
+    === 基本块 
       - 概念:
         #def(
           "基本块 Basic Block",
           [
             - 基本块是一段按顺序执行的指令:它由以下性质定义:
-              + 第一个语句一定是label
-              + 最后一个语句一定是jump/cjump
+              + 第一个语句一定是label 
+              + 最后一个语句一定是jump/cjump 
               + 中间没有label/jump/cjump
             - 这就意味着无法从中间跳进/跳出
             ```
@@ -4671,7 +5958,7 @@
             ```
           ]
         )
-    === 将程序分割为基本块
+    === 将程序分割为基本块  
       - 我们可以通过以下方式将程序分割为若干个基本块:
         + 从头到尾扫描
         + 遇到label就分割,创建新的block
@@ -4684,8 +5971,12 @@
           "基本块",
           [
             #align(center,[#text(6pt)[
+              #set table(
+                stroke:none,
+                align:center+horizon,
+              )
               #table(
-                columns: 3,
+                columns: 3, 
                 [*代码*:线性的statement集合],[*添加label后的代码*],[*添加goto后的代码*],
                 [
                   ```
@@ -4739,15 +6030,15 @@
             ]])
           ]
         )
-
+        
   == 第三步:轨迹 Traces(真正解决cjump问题)
     - 在得到一系列基本块的基础上,通过重排基本块,可以让CJUMP后*立即跟上false label*,同时让jump后面立即跟上跳转地址,从而*删除一些jump*
-    - 轨迹
+    - 轨迹 
       #def(
         "轨迹 Trace",
         [
           - 轨迹是一系列基本块,它反映了程序实际执行过程中的顺序
-          - 轨迹可以包含label/jump
+          - 轨迹可以包含label/jump 
           - 轨迹可以重叠
         ]
       )
@@ -4761,18 +6052,18 @@
         "Q",
         [
           Put all basic blocks into Q\
-          while Q is not empty do \
+          while Q is not empty do #i\
             start a new trace T\
             pop the head element of Q\
-            while b is not marked \
+            while b is not marked #i\
               mark b;append b to the end of T\
-              for each successor of b do \
-                if the successor is not marked do \
-                  b \<- successor   \
+              for each successor of b do #i\
+                if the successor is not marked do #i\
+                  b \<- successor #d #d #d\
             end the current Trace\
         ]
       )
-    === 优化算法
+    === 优化算法 
       - 为了简化后续的一些操作,Tiger编译器会进行一些小修改:
         + 对于CJUMP紧接着false label:不变
         + 对于CJUMP紧接着true label:交换true和false label,然后将条件取反
@@ -4851,21 +6142,34 @@
             )
           ]
         )
-
+  
 
 = Abstract Assembly Code 抽象汇编指令
-  == Overview
+  == Overview 
     - 在获得了Canonical IR之后,我们需要进行Instruction Selection,将IR tree转为汇编指令
     - 通常来说,IR节点表示的是极简的操作,而汇编语言表示的是较为复杂的操作,这个操作可能包含了数个IR节点,比如:
       #grid(
         columns:(1fr,1fr,1fr),
         inset: 5pt,
         [
-          [图表占位]
+          #tree(
+            "MEM",
+            [
+              #tree(
+                "BINOP",
+                [PLUS],
+                [e],
+                [#tree(
+                  "CONST",
+                  [c]
+                )]
+              )
+            ]
+          )
         ],[
           #sym.arrow.r.double
         ],[
-          ```ASM
+          ```ASM  
           LOAD ri ← M[rj + c]
           ```
         ]
@@ -4890,25 +6194,45 @@
     === 树型与指令集的对应
       - 我们这节课使用Jouette指令集,它的指令集对应的树型如下:
         #align(center,[#text(7pt)[
+          #set table(
+            stroke:(bottom:black,top:none,left:none,right:none),
+            align:center,
+            fill:(x,y)=>
+              if y == 0{
+                gray.lighten(30%)
+              }, 
+          )
           #table(
             columns:4,
             [指令名称],[效果],[对应的树型],[说明],
             [无],[$r_i$],[TEMP],[临时寄存器],
             [ADD],[$r_i$ ← $r_j$ + $r_k$],[
               BINOP(PLUS, $r_j$, $r_k$, $r_i$)\
-              [图表占位]
+              #tree(
+                "+",
+                [],[]
+              )
             ],[加法],
             [SUB],[$r_i$ ← $r_j$ - $r_k$],[
               BINOP(MINUS, $r_j$, $r_k$, $r_i$)\
-              [图表占位]
+              #tree(
+                "-",
+                [],[]
+              )
             ],[减法],
             [MUL],[$r_i$ ← $r_j$ \* $r_k$],[
               BINOP(TIMES, $r_j$, $r_k$, $r_i$)\
-              [图表占位]
+              #tree(
+                "*",
+                [],[]
+              )
             ],[乘法],
             [DIV],[$r_i$ ← $r_j$ / $r_k$],[
               BINOP(DIVIDE, $r_j$, $r_k$, $r_i$)\
-              [图表占位]
+              #tree(
+                "/",
+                [],[]
+              )
             ],[除法],
             [ADDI],[$r_i$ ← $r_j$ + c],[
               BINOP(PLUS, $r_j$, CONST(c), $r_i$)\
@@ -4916,14 +6240,38 @@
                 columns: (1fr,1fr),
                 inset: 5pt,
                 [
-                  [图表占位]
+                  #tree(
+                    "+",
+                    [],[
+                      #tree(
+                        "CONST",
+                        [c]
+                      )
+                    ]
+                  )
                 ],[
-                  [图表占位]
+                  #tree(
+                    "+",
+                    [
+                      #tree(
+                        "CONST",
+                        [c]
+                      )
+                    ],[]
+                  )
                 ]
               )
             ],[加法常数,r0 = 0],
             [SUBI],[$r_i$ ← $r_j$ - c],[
-              [图表占位]
+              #tree(
+                "-",
+                [],[
+                  #tree(
+                    "CONST",
+                    [c]
+                  )
+                ]
+              )
               BINOP(MINUS, $r_j$, CONST(c), $r_i$)\
             ],[减法常数],
             [LOAD],[$r_i$ ← M[$r_j + c$]],[
@@ -4931,13 +6279,35 @@
                 columns: (1fr,)*4,
                 inset: 5pt,
                 [
-                  [图表占位]
+                  #tree(
+                    "MEM",
+                    [
+                      #tree(
+                        "+",
+                        [],[CONST]
+                      )
+                    ]
+                  )
                 ],[
-                  [图表占位]
+                  #tree(
+                    "MEM",
+                    [
+                      #tree(
+                        "+",
+                        [CONST],[]
+                      )
+                    ]
+                  )
                 ],[
-                  [图表占位]
+                  #tree(
+                    "MEM",
+                    [CONST]
+                  )
                 ],[
-                  [图表占位]
+                  #tree(
+                    "MEM",
+                    []
+                  )
                 ]
               )
             ],[加载内存],
@@ -4946,18 +6316,73 @@
                 columns: (1fr,)*4,
                 inset: 5pt,
                 [
-                  [图表占位]
+                  #tree(
+                    "MOVE",
+                    [
+                      #tree(
+                        "MEM",
+                        [
+                          #tree(
+                            "+",
+                            [],[CONST]
+                          )
+                        ]
+                      )
+                    ],[]
+                  )
                 ],[
-                  [图表占位]
+                  #tree(
+                    "MOVE",
+                    [
+                      #tree(
+                        "MEM",
+                        [
+                          #tree(
+                            "+",
+                            [CONST],[]
+                          )
+                        ]
+                      )
+                    ],[]
+                  )
                 ],[
-                  [图表占位]
+                  #tree(
+                    "MOVE",
+                    [
+                      #tree(
+                        "MEM",
+                        [CONST]
+                      )
+                    ],[]
+                  )
                 ],[
-                  [图表占位]
+                  #tree(
+                    "MOVE",
+                    [
+                      #tree(
+                        "MEM",
+                        []
+                      )
+                    ],[]
+                  )
                 ]
               )
             ],[存储内存],
             [MOVEM],[M[$r_j$] ← M[$r_i$]],[
-              [图表占位]
+              #tree(
+                "MOVE",
+                [
+                  #tree(
+                    "MEM",
+                    []
+                  )
+                ],[
+                  #tree(
+                    "MEM",
+                    []
+                  )
+                ]
+              )
             ],[移动内存]
           )
         ]])
@@ -4970,13 +6395,51 @@
       )
 
   == 算法(Matching Algorithm)
-    === 覆盖算法
-      - 下面的例子解释了将树型与指令匹配的过程:
+    === 覆盖算法 
+      - 下面的例子解释了将树型与指令匹配的过程: 
         #eg(
           "一个例子:将树型与指令匹配",
           [
             - 给定指令`a[i] := x`,其IR树如下:
-              [图表占位]
+              #tree(
+                "MOVE",
+                [
+                  #tree(
+                    "MEM",
+                    [
+                      #tree(
+                        "+",
+                        [
+                          #tree(
+                            "MEM",
+                            [
+                              #tree(
+                                "+",
+                                [FP],[CONST(a)]
+                              )
+                            ]
+                          )
+                        ],[
+                          #tree(
+                            "*",
+                            [TEMP i],[CONST(4)]
+                          )
+                        ]
+                      )
+                    ]
+                  )
+                ],[
+                  #tree(
+                    "MEM",
+                    [
+                      #tree(
+                        "+",
+                        [FP],[CONST(x)]
+                      )
+                    ]
+                  )
+                ]
+              )
             - 下面的给出了两种不同的划分,它们都是合法的:
               #figure(
                 caption: "不同划分",
@@ -4985,16 +6448,16 @@
               - 1,3,7都是临时寄存器,不对应任何指令
             - 当然,也可以将其划分到每个节点对应一条指令:
               ```
-              ADDI       r1 ← r0 + a
-              ADD        r1 ← fp + r1
+              ADDI       r1 ← r0 + a 
+              ADD        r1 ← fp + r1 
               LOAD       r1 ← M[r1 + 0]
               ADDI       r2 ← r0 + 4
-              MUL        r2 ← ri × r2
-              ADD        r1 ← r1 + r2
-              ADDI       r2 ← r0 + x
-              ADD        r2 ← fp + r2
+              MUL        r2 ← ri × r2 
+              ADD        r1 ← r1 + r2 
+              ADDI       r2 ← r0 + x 
+              ADD        r2 ← fp + r2 
               LOAD       r2 ← M[r2 + 0]
-              STORE      M[r1 + 0] ← r2
+              STORE      M[r1 + 0] ← r2 
               ```
           ]
         )
@@ -5003,7 +6466,7 @@
         + #blue1([(Global)Optimum tiling])\(全局)最优覆盖:cost 最低,全局最优必然局部最优
         + #blue1([(Local)Optimal tiling])\(局部)最优覆盖:无法通过合并方式获得更小的cost(合并前的cost必然更高)
       - 接下来介绍几种覆盖算法
-    === Maximal Munch
+    === Maximal Munch 
       - 概念
         #def(
           "Maximal Munch",
@@ -5024,24 +6487,100 @@
               stroke:none,columns: 2,
               [
                 - 给定指令`a[i] := x`,其IR树如下:
-                  #text(7pt)[[图表占位]]
+                  #text(7pt)[#tree(
+                    "MOVE",
+                    [
+                      #tree(
+                        "MEM",
+                        [
+                          #tree(
+                            "+",
+                            [
+                              #tree(
+                                "MEM",
+                                [
+                                  #tree(
+                                    "+",
+                                    [FP],[CONST(a)]
+                                  )
+                                ]
+                              )
+                            ],[
+                              #tree(
+                                "*",
+                                [TEMP i],[CONST(4)]
+                              )
+                            ]
+                          )
+                        ]
+                      )
+                    ],[
+                      #tree(
+                        "MEM",
+                        [
+                          #tree(
+                            "+",
+                            [FP],[CONST(x)]
+                          )
+                        ]
+                      )
+                    ]
+                  )]
               ],[
-                - 从根节点开始,使用最大的匹配*_MOVEM_*
+                - 从根节点开始,使用最大的匹配*_MOVEM_* 
                   + 左子树,从加号开始,匹配*_ADD_*
-                    + 左子树,从MEM开始,匹配带CONST的*_LOAD_*
-                    + 右子树,从乘号开始,匹配*_MUL_*
+                    + 左子树,从MEM开始,匹配带CONST的*_LOAD_* 
+                    + 右子树,从乘号开始,匹配*_MUL_* 
                   + 右子树,从加号开始,匹配带CONST的*_ADDI_*
               ]
             )
             - 使用不同的颜色标记不同的tile,结果如下:
-              #text(7pt)[[图表占位]]
+              #text(7pt)[#tree(
+                [#red1([MEM])],
+                [
+                  #tree(
+                    [#red1([MOVE])],
+                    [
+                      #tree(
+                        [#blue1([\+])],
+                        [
+                          #tree(
+                            [#green1([MEM])],
+                            [
+                              #tree(
+                                [#green1([\+])],
+                                [FP],[#green1([CONST(a)])]
+                              )
+                            ]
+                          )
+                        ],[
+                          #tree(
+                            [#yellow1([\*])],
+                            [TEMP i],[CONST(4)]
+                          )
+                        ]
+                      )
+                    ]
+                  )
+                ],[
+                  #tree(
+                    [#red1([MEM])],
+                    [
+                      #tree(
+                        [#blue1([\+])],
+                        [FP],[CONST(x)]
+                      )
+                    ]
+                  )
+                ]
+              )]
           ]
         )
       - 实现方法:使用两个递归函数,按照tile优先级匹配子句
         + munchStm: 匹配一个语句
         + munchExp: 匹配一个表达式
 
-    === Dynamic proigramming
+    === Dynamic proigramming 
       - 为了获得全局最优解,可以使用暴力搜索,遍历所有的可能,但是效率较低,可能有重复计算,使用动态规划方法可以根据子节点的cost获得当前的最优cost,从而避免重复计算
         #def(
           "Dynamic programming",
@@ -5058,13 +6597,19 @@
               + *Goal*:得到根节点的cost,就是整棵树的cost
           ]
         )
-
+     
       - 举例
         #eg(
           "一个例子:Dynamic programming",
           [
             - 给定指令`M[1+2]`,其IR树如下:
-              [图表占位]
+              #tree(
+                "MEM",
+                [#tree(
+                  "+",
+                  [CONST 1],[CONST 2]
+                )]
+              )
             - 对于两个CONST节点,两者都只有一种选择:CONST=1
             - 对于\+节点,有3种选择:
               + +(e1,e2),cost = 1(自己的)+cost(e1)+cost(e2) = 3
@@ -5080,7 +6625,7 @@
 
     === 指令流出
       - 在tiling阶段,为了记录每个节点对应的cost,使用记号(c,r)标记节点,c代表cost,r代表使用的rule
-      - 指令流出(Emission):Emission(node) =
+      - 指令流出(Emission):Emission(node) = 
         + 检查其(c,r),获得r对应的tile
         + 对于tile中的每一个子树,递归调用Emission(child)
         + 根据r翻译对应指令
@@ -5092,7 +6637,13 @@
               columns: 2,
               stroke: none,
               [
-                [图表占位]
+                #tree(
+                  "MEM(2,10)",
+                  [#tree(
+                    "+(2,6)",
+                    [CONST 1(1,8)],[CONST 2(1,8)]
+                  )]
+                )
               ],[
                 - 先检查MEM节点,对应的rule为10,递归检查树型对应的子树(CONST 1)
                 - 子树CONST 1对应的rule为8,它没有子树,可以执行流出,翻译为`ADDI r1 ← r0 + 1`
@@ -5103,8 +6654,8 @@
         )
       - 实现细节:fast matching,不仅要匹配根节点,还要匹配有标号的叶子节点,通过决策树可以加速匹配
 
-    === 算法复杂度
-      - 以上两种算法的复杂度如下:
+    === 算法复杂度 
+      - 以上两种算法的复杂度如下: 
         #theo(
           "算法复杂度",
           [
@@ -5127,9 +6678,17 @@
           ]
         )
   == CISC指令集(CISC Instruction Set)
-    === 有关CISC指令集
+    === 有关CISC指令集 
       - 与RISC的区别
         #align(center,[#text(7pt)[
+          #set table(
+            stroke:(bottom:black,top:none,left:none,right:none),
+            align:center+horizon,
+            fill:(x,y)=>
+              if y == 0{
+                gray.lighten(30%)
+              }, 
+          )
           #table(
             columns:2,
             [*RISC*],[*CISC*],
@@ -5143,14 +6702,14 @@
             [several different addressing modes]
           )
         ]])
-    === 问题与解决
-      - 寄存器较少:把问题丢给编译器的register allocator
+    === 问题与解决 
+      - 寄存器较少:把问题丢给编译器的register allocator 
       - 寄存器种类多:使用额外的移动指令(见汇编语言x86汇编)
       - 2-address instructions:通过额外的移动指令
       - 作为内存的操作数:`add [ebp - 8], ecx`使用中间寄存器暂存
-      - side effects:`r2 ← M[r1];`的副作用为:` r1  ← r1 + 4`,有3种解决方式:
+      - side effects:`r2 ← M[r1];`的副作用为:` r1  ← r1 + 4`,有3种解决方式: 
         + 忽略
-        + 不使用Tree pattern而是DAG pattern
+        + 不使用Tree pattern而是DAG pattern 
         + 增加机制,抵消副作用
 
   == Tiger实现(Tiger Implementation)
@@ -5159,7 +6718,7 @@
         - 懒得写了
       ]
     )
-= Liveness Analysis 活跃分析
+= Liveness Analysis 活跃分析 
   == Overview
     - 我们初步将IR树转为了抽象汇编指令,这种汇编指令的特点是:假设有无*穷多的寄存器可用*,但是在实际情况中,不可能有无穷多的寄存器可用,因此需要通过活跃分析确定哪些临时变量可以放在同一个寄存器中,关键在于*寻找冲突的临时变量*
       - 如果两个变量不同时“活跃”,那么它们可以被放在同一个寄存器中,比如:
@@ -5177,8 +6736,8 @@
       L1 :  b <- a+1
             c <- c+b
             a <- b*2
-            if a < N goto L1
-            return c
+            if a < N goto L1 
+            return c  
       ```
     - 它对应的数据流(dataflow)图如下:
       #figure(
@@ -5212,12 +6771,12 @@
               )
           ]
         )
-      - 定义Use和Def
+      - 定义Use和Def 
         #def(
           "Use/Def",
           [
             - 以动作(_action_)的角度:
-              - 对一个(临时)变量的赋值(assign)定义(*define*)了这个变量
+              - 对一个(临时)变量的赋值(assign)定义(*define*)了这个变量 
               - 赋值语句(或者其他语句,比如函数调用,逻辑表达式)中变量在等号右边的出现使用(*use*)了这个变量
             - 以实体(_entity_)的角度:
               - 对于一个变量而言,它的def集合是所有定义它的节点集合
@@ -5235,7 +6794,7 @@
               )
           ]
         )
-      - 定义活跃Live
+      - 定义活跃Live 
         #def(
           "活跃Live",
           [
@@ -5260,15 +6819,15 @@
               + out[n]:所有在n节点live-out的变量集合
           ]
         )
-    === 活跃性推导
+    === 活跃性推导 
       - 对于一个图而言,它的活跃性信息(liveness information,由in[n]和out[n])可以使用use和def信息推导出
-      - 推导规则:
+      - 推导规则: 
         #theo(
           "活跃性推导规则",
           [
-            - Rule 1: #sym.forall m #sym.in succ[n], if a #sym.in in[m] , then a #sym.in out[n]
-            - Rule 2: if a #sym.in use[n], then a #sym.in in[n]
-            - Rule 3: if a #sym.in out[n] and a #sym.in.not def[n],then a #sym.in in[n]
+            - Rule 1: #sym.forall m #in1 succ[n], if a #in1 in[m] , then a #in1 out[n]
+            - Rule 2: if a #in1 use[n], then a #in1 in[n]
+            - Rule 3: if a #in1 out[n] and a #in1.not def[n],then a #in1 in[n]
           ],[
             - 下面是一个例子:
               #eg(
@@ -5292,22 +6851,22 @@
       - 基于以上的规则,我们可以得到下面的Dataflow equation用于计算活跃性信息:
         $ "in"[n] = "use"[n] union ("out"[n] - "def"[n]) $
         - 意义:入边活跃的两个可能性:使用了变量;没定义,但是在出边活跃
-        $ "out"[n] = union.big_(s in "succ"[n])"in"[s] $
+        $ "out"[n] = union.big_(s in "succ"[n])"in"[s] $ 
         - 意义:通过分析后继节点入边的活跃性,获得前继节点出边的活跃性
-      - 下面的算法可以通过iteration找到等式解
+      - 下面的算法可以通过iteration找到等式解 
         #sudo(
           "Liveness",
           "n",
           [
-            for each n \
-              in[n] ←{}; out[n] ←{} \
-            repeat \
-              for each n \
-                in′[n] ← in[n];\
+            for each n #i\
+              in[n] ←{}; out[n] ←{} #d\
+            repeat #i\
+              for each n #i\
+                in′[n] ← in[n];\ 
                 out′[n] ← out[n] \
-                in[n] ← use[n] ∪ (out[n] − def[n])  \
-                out[n] ← $union_(s in "succ"[n])$ in[s]   \
-            until in′[n] = in[n] and out′[n] = out[n] for all n
+                in[n] ← use[n] ∪ (out[n] − def[n]) #comment[更新in: Rule2+3] \
+                out[n] ← $union_(s in "succ"[n])$ in[s] #comment[更新out: Rule1] #d #d\
+            until in′[n] = in[n] and out′[n] = out[n] for all n #comment[迭代直到不再变化]  
           ]
         )
       - 对于前面的例子:
@@ -5324,11 +6883,19 @@
                 )
               ],[
                 #align(center,[#text(9pt)[
+                  #set table(
+                    stroke:none,
+                    fill:(x,y) => {
+                      if y == 0{
+                        gray.lighten(30%)
+                      }
+                    }
+                  )
                   #table(
                     columns: 9,
                     [node],table.vline(),table.cell(colspan:2,[]),table.cell(colspan:2,[Iter 1]),table.cell(colspan:2,[Iter 2]),table.cell(colspan:2,[Iter 3]),
                     [], [use],[def],[out],[in],[out],[in],[out],[in],table.hline(),
-                    [6],[c],  [],   [],   [c], [],   [c], [],   [c],
+                    [6],[c],  [],   [],   [c], [],   [c], [],   [c], 
                     [5],[a],  [],   [c],  [ac],[ac], [ac],[ac], [ac],
                     [4],[b],  [a],  [ac], [bc],[ac], [bc],[ac], [bc],
                     [3],[cb], [c],  [bc], [bc],[bc], [bc],[bc], [bc],
@@ -5353,16 +6920,16 @@
       - 由于in和out集合的大小加起来不超过$2N^2$,因此最多循环$2N^2$次
       - 因此总的时间复杂度为O(N^4)(最坏情况,实际上在O(N)和O(N^2)之间)
   == 一些讨论(Discussions)
-    === 改进
+    === 改进  
       - 对于那些“一根筋到底”的路径,可以将其合并,作为一个基本块分析
       - 有一些变量的生命周期很短,因此可以只在变量的信息要被用到的时候才进行数据流计算
     === 实现
-      - 表示in/out set:
+      - 表示in/out set: 
         #def(
           "实现in/out",
           [
             - 操作:
-              + union
+              + union 
               + subtraction
             - 第一种实现:bit arrays(密集)
               + 假设程序中有N个变量,一个变量大小为Kbit
@@ -5374,12 +6941,12 @@
           ]
         )
     === 静态/动态活跃性(Static/Dynamic liveness)
-      - 对于一个跳转语句,程序并不能提前知道跳转结果,但是有一些程序可以通过分析得知其跳转结果,比如下面的例子:
+      - 对于一个跳转语句,程序并不能提前知道跳转结果,但是有一些程序可以通过分析得知其跳转结果,比如下面的例子:  
         #figure(
           caption: "例子",
           image("img/dataflow3.png",width:80%)
         )
-      - 可惜,这个问题无法从根本上解决,因为它可以使用停机问题进行规约:
+      - 可惜,这个问题无法从根本上解决,因为它可以使用停机问题进行规约: 
         #theo(
           "停机问题",
           [
@@ -5402,15 +6969,15 @@
       - 上面的证明说明没有一个算法可以预测任意的跳转,但是确实可以构造一些算法来预测部分的情况:
         #def(
           "dynamic/static liveness",
-          [
+          [ 
             - *_Dynamic liveness_*: a variable a is dynamically live at node n if some execution of the program goes from n to a use of a without going through any definition of a.
             - *_Static liveness_*: a variable a is statically live at node n if there is some path of control-flow edges from n to some use of a that does not go though a definition of a.
             - 如果a是动态活跃的,那么它也是静态活跃的
           ]
         )
 
-= Register Allocation 寄存器分配
-  == Overview
+= Register Allocation 寄存器分配 
+  == Overview 
     - 由于读写寄存器的速度大于读写内存,因此我们最好使用寄存器存储信息,然而寄存器的数量并不是无限的,我么在上个阶段(IR生成)获得的中间表示忽略了这一点,因此在寄存器分配阶段,我们需要使用实际的寄存器名称替代临时寄存器名称
       #def(
         "register allocator",
@@ -5422,20 +6989,20 @@
     - 分配算法:
       + 图染色算法(Graph coloring):老的编译器,包括GCC,Hotspot,Open64,本节课介绍的算法
       + 线性扫描算法(Linear Scan):LLVM,,ART等新的编译器使用
-  == 冲突图(Interference Graphs)
-    === 概念
-      - 活跃性分析最重要的应用之一就是寄存器分配:
+  == 冲突图(Interference Graphs)    
+    === 概念  
+      - 活跃性分析最重要的应用之一就是寄存器分配: 
         #def(
           "互斥/冲突 Interference",
           [
-            - 假设我们有临时变量a,b,c...以及寄存器r1,r2,r3...
-            - 阻止a和b被分配至同一个寄存器的条件称为*_interference_*(互斥),它有两种原因:
+            - 假设我们有临时变量a,b,c...以及寄存器r1,r2,r3... 
+            - 阻止a和b被分配至同一个寄存器的条件称为*_interference_*(互斥),它有两种原因:  
               + 重叠的活跃范围
               + a被不能使用r1的指令生成,那么a和r1互斥
           ]
         )
-
-    === 表示冲突情况
+      
+    === 表示冲突情况 
       - 第一种表示方法:矩阵,互斥的格子标上x
       - 第二种表示方法:无向图,节点表示变量,边表示互斥
         #eg(
@@ -5452,7 +7019,7 @@
                   x := ... s ...   (use of s)
                   ...
                   y := ... t ...   (use of t)
-                  ```
+                  ``` 
                   - 一般情况下,会认为s和t是互斥的,但是实际上它们两个的值相同,并不需要将其分配到不同的寄存器
                 ],[
                   ```
@@ -5466,7 +7033,7 @@
                 ]
               )
           ]
-        )
+        ) 
       - 添加新的互斥边的算法为:
         + 对于nonmove的节点n,它定义了变量a,out[n] = {b1,b2,...,bj},添加互斥边(a,b1),...,(a,bj)
         + 对于move的节点n,它定义了变量a := c,out[n] = {b1,b2,...,bk},添加互斥边(a,b1),...,(a,bk),如果bi不等于c
@@ -5480,11 +7047,11 @@
         ]
       )
     - 染色问题是NP完全问题,因此无法在多项式时间内解决,但是有一些近似算法,下面介绍一种线性复杂度的算法,其步骤包括:*_Build_*,*_Simplify_*,*_Spill_*,*_Select_*
-    === Build
+    === Build 
       #align(center,[#text(13pt,fill:blue)[该步骤我们构建Interference Graph]])
       - 每个节点代表一个临时变量
       - 一条边(t1,t2)代表一对不能同时分配给同一个寄存器的临时变量
-    === Simplify
+    === Simplify 
       #align(center,[#text(12pt,fill:blue)[该步骤使用一种启发式(heuristic)算法,通过删除多余的节点简化冲突图]])
       - 我们提出以下的定理,用于简化图:
         #theo(
@@ -5502,7 +7069,7 @@
         )
       - 基于以上的规则,我们可以构建一个递归(stack-based)算法
         #block(
-          stroke: black,
+          stroke: black, 
           outset: 5pt,
           [
             + 对于G,重复移除degree小于k的节点,每次移除的时候将其push入栈
@@ -5553,7 +7120,7 @@
       #align(center,[#text(13pt,fill:blue)[该步处理Simplify后剩余的节点]])
       - 在上面的例子中我们就能发现,将所有k-colorable的节点都移除后,图中剩余的节点可能有一些节点的degree大于等于k,这称为Spill(溢出)
       - 处理这些节点,我们可以将其存入内存中,但是实际上有一些变量是可以存到寄存器中的,其原理就在于,并不是所有的邻居都是不同的颜色,如果有相同颜色的邻居,就有可能有剩余的颜色可选
-      - 为了实现上面的功能,我们提出乐观染色:
+      - 为了实现上面的功能,我们提出乐观染色:  
         #def(
           "Optimistic coloring",
           [
@@ -5605,11 +7172,11 @@
           spill还分为actual spill和potential spill,前者才是真正溢出的节点
         ]
       )
-    === Select
+    === Select 
       #align(center,[#text(13pt,fill:blue)[该步骤对节点进行着色,基于栈重构之前的图,在添加节点的同时为其染色]])
       - 首先,根据之前得到的栈以及graph,每次从栈中取出一个节点,染色后放回
-      - 遇到potential spill节点,可以根据周围邻居的情况确定能否染色:
-        + 对于邻居颜色种类少于k的,可以染色
+      - 遇到potential spill节点,可以根据周围邻居的情况确定能否染色: 
+        + 对于邻居颜色种类少于k的,可以染色 
         + 如果邻居颜色种类仍然大于等于k,将其标记为actual spill,将其忽略,然后继续染色,结束后重写程序(使用内存进行存储,使用到的寄存器生命周期更短,但是冲突情况也会改变),重新执行allcation步骤
       - 接着之前的例子:
         #eg(
@@ -5694,8 +7261,8 @@
           )
       ]
     )
-    === Coalescing
-      -  基本思想
+    === Coalescing  
+      -  基本思想 
         - 对于MOVE指令而言,如果它在冲突图中对应的两个节点(临时寄存器)并不冲突,那么可以消除MOVE,合并两个节点
           #stick(
             [
@@ -5720,8 +7287,8 @@
           )
         - 其原理在于,经过simplify的图只包含degree大于等于k的节点,邻居小于k说明可以被simplify删除
 
-      + *_George_*
-        - 算法:
+      + *_George_* 
+        - 算法: 
           #def(
             "George",
             [
@@ -5730,7 +7297,7 @@
             ]
           )
         - 其原理在于,对于t而言:
-          + 同时与ab互斥,说明合并ab后不会增加t的degree
+          + 同时与ab互斥,说明合并ab后不会增加t的degree 
           + degree小于k,说明它本来就可以通过simplify删除
         #note(
           [
@@ -5763,7 +7330,7 @@
         - 例子:
       ]
     )
-  == 预先着色节点(Precolored Nodes)
+  == 预先着色节点(Precolored Nodes) 
     === 概念
       - 有一些寄存器有专门的用途,比如:
         + argument-registers
@@ -5774,12 +7341,12 @@
           "precolored nodes",
           [
             - precolored nodes: 预先着色的节点
-            - 对于一种颜色而言,其precolored node只能有一个
+            - 对于一种颜色而言,其precolored node只能有一个 
             - 所有precolored nodes都互相冲突
           ]
         )
     === 在分配寄存器时保护precolored nodes
-      - 首先,不能将其简化,也不能使用spill
+      - 首先,不能将其简化,也不能使用spill 
       - 其次,必须让它的活跃范围尽可能短
       #eg(
         "一个例子",
@@ -5807,25 +7374,75 @@
           - t231承接r7,如果该程序内部对寄存器的需求很大,那么t231会spill,否则r7和t231会合并,消除MOVE操作
         ]
       )
-    === caller/callee-save的选择
+    === caller/callee-save的选择 
       - 对于一个局部变量而言:
         + 如果它在任何进程调用中都不活跃,那么就使用caller-saved register储存
         + 如果它在一些进程调用中活跃,那么就使用callee-saved register储存
-      - 其原因在于:如果x在一个进程调用中是活跃的
+      - 其原因在于:如果x在一个进程调用中是活跃的 
         + 那么它与所有caller-save(precolored)register冲突
         + 它与所有新创建给callee-saved register的temporaries冲突
         + 会发生spill
-        + 最终一般的spill算法会将degree较高但是不怎么活跃的node spill
+        + 最终一般的spill算法会将degree较高但是不怎么活跃的node spill 
 
   #sum(
     [
       #text(6pt)[
       - 使用染色算法解决寄存器分配问题:
-      [图表占位]]
+      #import fletcher.shapes: diamond
+      #diagram(
+        node-stroke: 1pt,
+        // --- 1. 定义所有节点的位置 ---
+        let start_pos = (4,1),
+        let build_pos = (4,2),
+        let coalesce_pos = (4,3),
+        let simplify_check_pos = (4,4),
+        let simplify_action_pos = (1,4),
+        let empty_check_pos = (4,5),
+        let spill_action_pos = (7,5),
+        let select_pos = (4,6),
+        let assign_check_pos = (4,7),
+        let rewrite_pos = (7,7),
+        let stack_empty_check_pos = (4,8),
+        let success_pos = (4,9),
+
+        // --- 2. 绘制所有节点 ---
+        node(start_pos, [Start], corner-radius: 5pt, fill: rgb("#B9F6CA")),
+        node(build_pos, [*Build*: 构建冲突图]),
+        node(coalesce_pos, [*Coalesce*: 合并MOVE节点]),
+        node(simplify_check_pos, [有度数 < K 的节点?], shape: "diamond"),
+        node(simplify_action_pos, [Simplify: 将节点压入栈]),
+        node(empty_check_pos, [图是否为空?], shape: "diamond"),
+        node(spill_action_pos, [*Spill*: 选择节点压入栈]),
+        node(select_pos, [*Select*: 出栈并分配颜色]),
+        node(assign_check_pos, [分配成功?], shape: "diamond"),
+        node(rewrite_pos, [*Actual Spill*: 重写程序], fill: rgb("#FFCDD2")),
+        node(stack_empty_check_pos, [栈是否为空?], shape: "diamond"),
+        node(success_pos, [Success], corner-radius: 5pt, fill: rgb("#B9F6CA")),
+
+        // --- 3. 绘制所有连接边 ---
+        // 主要流程
+        edge(start_pos, build_pos, "-|>"),
+        edge(build_pos, coalesce_pos, "-|>"),
+        edge(coalesce_pos, simplify_check_pos, "-|>"),
+        edge(simplify_check_pos, empty_check_pos, "-|>", label: [No]),
+        edge(empty_check_pos, select_pos, "-|>", label: [Yes]),
+        edge(select_pos, assign_check_pos, "-|>"),
+        edge(assign_check_pos, stack_empty_check_pos, "-|>", label: [Yes]),
+        edge(stack_empty_check_pos, success_pos, "-|>", label: [Yes]),
+
+        // 分支与循环
+        edge(simplify_check_pos, simplify_action_pos, "-|>", label: [Yes]),
+        edge(simplify_action_pos, (1,3),coalesce_pos, "-|>"),      // Simplify -> Coalesce 循环
+        edge(empty_check_pos, spill_action_pos, "-|>", label: [No]),
+        edge(spill_action_pos, (7,3),coalesce_pos, "-|>"),        // Spill -> Coalesce 循环
+        edge(assign_check_pos, rewrite_pos, "-|>", label: [No]),
+        edge(rewrite_pos,(9,7),(9,2),build_pos, "-|>"), // Rewrite -> Build 大循环
+        edge(stack_empty_check_pos, (3,8),(3,6),select_pos, "-|>", label: [No]) // Select 内部循环
+      )]
     ]
   )
 = Garbage Collection 垃圾收集
-  == Overview
+  == Overview   
     - 在activation records章节,我们学习了内存的一种典型布局:
       #table(
         align:center,
@@ -5843,7 +7460,7 @@
           - 垃圾收集就是将*已分配但是不再使用的存储*回收的过程
           - 该过程不需要特意调用来执行
           - 该过程应该由runtime system(比如OS)来执行,而不是编译器来执行
-          - 在定义中我们提到了Garbage,现在我们定义它:
+          - 在定义中我们提到了Garbage,现在我们定义它: 
             #def(
               "Garbage",
               [
@@ -5851,12 +7468,12 @@
                 - 理想情况下,not-dynamically-live的record就是garbage,但是我们无法确定一个具体object的情况,因此使用一个近似算法:
                   + Heap-allocated records that are not reachable by any chain of pointers from program variables are garbage
                   + Conservative: not reachable -> garbage
-                - 一个object x是reachable的,当且仅当:
-                  + 一个寄存器存储了指向x的指针
+                - 一个object x是reachable的,当且仅当: 
+                  + 一个寄存器存储了指向x的指针 
                   + 一个reachable的object y存储了指向x的指针
               ]
             )
-          - 实际情况下,我们可以为内存分配情况画一个有向图:
+          - 实际情况下,我们可以为内存分配情况画一个有向图:  
             #figure(
               caption:"内存分配图A node n is reachable if there is a path of directed edges r(a root) -> ... -> n",
               image("img/Garbage.png",width: 30%)
@@ -5869,7 +7486,7 @@
         #theo(
           "算法",
           [
-            - 第一阶段:Mark
+            - 第一阶段:Mark 
               + 对于每一个root节点运行DFS
               + 标记所有reachable的节点
           ],[
@@ -5888,7 +7505,7 @@
         - GC replenish the freelist with H-R words
         - Amortized cost $(c_1R+c_2H)/(H-R)$
           - If R is closed to H, the cost is very High
-    === 优化DFS算法
+    === 优化DFS算法   
       - 传统的DFS算法使用了递归,在极端情况(一长条长度为H的list)下,需要为DFS创建长度为H的activation records,这样十分的浪费
       + 优化一:使用stack:
         ```
@@ -5905,7 +7522,7 @@
                   t ← t + 1; stack[t] ← x. fi
         ```
         - 这样我们就不使用activation records而是word(pointer)来记录,更省空间,但是stack大小可能和我们要分析的Heap大小一样了!
-      + 优化二:Pointer Reversal
+      + 优化二:Pointer Reversal 
         - 该方法直接在graph中进行操作,而不是使用stack
           ```
           function DFS(x)
@@ -5931,18 +7548,18 @@
             have been processed
             •t: the top of the stack
           ```
-        - 当遇到新的record x时:
-          + Mark x
+        - 当遇到新的record x时: 
+          + Mark x 
           + 在DFS(x.fi)前,反转指向x.fi的指针,使其指向x(pointer reversal)
           + 当DFS无法继续进行时,那么通过这个反向指针回到上一层,然后将方向恢复原样
-    === 优缺点
+    === 优缺点  
       - GC期间没有移动对象
       - 可以处理环
       - 在GC期间,其余的execution必须暂停,结束后才能恢复
-      - 可能导致heap中的fragmentation:
+      - 可能导致heap中的fragmentation: 
         #def(
           "fragmentation",[
-            - 分为Internal/External fragmentation
+            - 分为Internal/External fragmentation 
           ]
         )
 
@@ -5952,7 +7569,7 @@
         可以类比文件系统中的Reference Count
       ]
     )
-    === 主要思想
+    === 主要思想  
       - Mark-and-sweep需要等到memory耗尽,才开始回收,而Reference Counts可以在程序运行时回收内存
       #def(
         "Reference Counts",
@@ -5962,12 +7579,12 @@
           - 每次有指针指向一个record时,counter加1
         ]
       )
-    === 算法
-      - 维护counter
+    === 算法  
+      - 维护counter   
         + 当p被存入x.fi时:
           - p的counter加1
           - x.fi之前指向的counter减1
-        + 如果counter为0
+        + 如果counter为0  
           - 将其加入freelist
           - 对于所有它指向的record,counter减1
     === 优缺点
@@ -6011,14 +7628,14 @@
           ]
         )
   == Copying Collection
-    === 基本思想
-      - 使用两块内存,分别称为from/to-space,首先,程序使用from-space,当其空间耗尽时,就运行之前提到的Mark操作,将所有reachable的records复制到to-space中,然后交换from/to-space的角色,此时原先的from-space变得unreachable
+    === 基本思想  
+      - 使用两块内存,分别称为from/to-space,首先,程序使用from-space,当其空间耗尽时,就运行之前提到的Mark操作,将所有reachable的records复制到to-space中,然后交换from/to-space的角色,此时原先的from-space变得unreachable 
         #figure(
           caption:"Copying Collection",
           image("img/copy.png",width: 90%)
         )
       - 这种方式不会造成fragmentation
-    === Pointer forwarding
+    === Pointer forwarding 
       #note(
         [
           - 在实现Copy时,我们需要将所有的地址从from-space替换为to-space,这就意味着我们需要追踪所有指针指向的地方
@@ -6054,7 +7671,7 @@
               + 3个pointer:start,scan,next,将space分为3个部分
               + copied部分:已经复制过
               + copied and scanned部分:已经复制和扫描过,意味着该record中所有的pointer都被处理了
-              + empty部分:未使用
+              + empty部分:未使用 
             #figure(
               caption:"Cheney's Algorithm",
               image("img/cheney.png",width: 90%)
@@ -6118,7 +7735,7 @@
             ```
           ]
         )
-    === 优缺点
+    === 优缺点 
       - *Pros:*
         + Simplicity: no stack or pointer reversal required
         + Run-time proportional to \#reachable\_objects
@@ -6130,7 +7747,7 @@
         + Precise type information required (Pointer or not)
 
   == Interface of the compiler
-    === Fast Allocation
-    === Data Layout
-    === Pointer Map
-    === Derived Pointer)
+    === Fast Allocation 
+    === Data Layout 
+    === Pointer Map 
+    === Derived Pointers

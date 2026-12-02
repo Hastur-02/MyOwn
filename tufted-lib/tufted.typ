@@ -5,7 +5,7 @@
 #import "blog-entry.typ": blog-entry
 #import "layout.typ": full-width, margin-note, callout, warning, tip
 #import "components.typ": *
-#import "links.typ": template-links
+#import "links.typ": template-links, site-link
 #import "metadata.typ": metadata
 #import "byline.typ": template-byline
 
@@ -42,6 +42,10 @@
 
   content,
 ) = {
+  // HTML export reserves h1 for a document title. Each page already supplies
+  // that title as its first Typst heading, followed by chapters and sections.
+  show heading: it => html.elem("h" + str(calc.min(it.depth + it.offset, 6)), it.body)
+
   // Apply styling
   show: template-math
   show: template-refs
@@ -78,7 +82,7 @@
           "/assets/components.css",
         )
         for (css-link) in (base-css + css).dedup() {
-          html.link(rel: "stylesheet", href: css-link)
+          html.link(rel: "stylesheet", href: site-link(css-link))
         }
 
         // load JS scripts
@@ -92,7 +96,7 @@
           "/assets/back-to-top.js",
         )
         for (js-src) in (base-js + js-scripts).dedup() {
-          html.script(src: js-src)
+          html.script(src: site-link(js-src))
         }
       })
 
@@ -119,7 +123,7 @@
               class: "site-nav",
               {
                 for (href, title) in header-links {
-                  html.a(href: href, title)
+                  html.a(href: site-link(href), title)
                 }
                 html.elem(
                   "button",

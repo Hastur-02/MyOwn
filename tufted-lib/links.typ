@@ -1,3 +1,10 @@
+// Resolve site-root links from the current page, including on GitHub project sites.
+#let site-link(url) = if url.starts-with("/") and not url.starts-with("//") {
+  sys.inputs.at("site-root", default: "/") + url.slice(1)
+} else {
+  url
+}
+
 #let template-links(content) = {
   // Open external links and non-web resources in a new tab
   show link: it => {

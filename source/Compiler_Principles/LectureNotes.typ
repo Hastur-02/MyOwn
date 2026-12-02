@@ -1,5 +1,5 @@
 //字体设置
-  #import "@preview/cuti:0.2.1": show-cn-fakebold
+  #import "@preview/cuti:0.4.0": show-cn-fakebold
   #show: show-cn-fakebold
   #set text(10pt,font: ("Consolas","STKaiti"))
   // #set text(top-edge: 0.7em, bottom-edge: -0.3em)
@@ -15,14 +15,14 @@
     // fill:black.lighten(10%),
   )
 //代码块设置
-  #import "@preview/codly:1.0.0": *
-  #show: codly-init.with()
-  #codly(languages: (
+  #import "@preview/codly:2.0.0" as codly
+  #show: codly.lang-set_(languages: (
     Tiger: (name: "Tiger",  color: rgb("#CE412B")),
   ))
+  #show raw.where(block: true): codly.new
 //注释块设置
   #import "@preview/showybox:2.0.4": showybox
-  #import "@preview/colorful-boxes:1.2.0": colorbox, slantedColorbox, outlinebox, stickybox
+  #import "@preview/colorful-boxes:1.4.3": colorbox, slanted-colorbox, outline-colorbox, stickybox
   #let theo(title, theo,proof) = showybox(
           title: title,
           breakable: true,
@@ -165,9 +165,31 @@
   #let chi = sym.chi
   #let psi = sym.psi
 //绘制图
-  #import "@preview/syntree:0.2.1": tree
-  #import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge
-  #import fletcher.shapes: pill, parallelogram, diamond, hexagon, brace
+  #import "@preview/syntree:0.3.1": tree
+  #import "@preview/fletcher:0.6.0" as fletcher: diagram, node, edge
+  #import fletcher.shapes: pill, parallelogram, diamond, hexagon
+  // fletcher 0.6 移除了 brace 形状, 这里用自定义形状重新实现 (需在 diagram 中传入 brace-shape)
+  // 用法: node(pos, shape: "brace", dir: right, label: [...], length: 9em)
+  //       node(enclose: (...), shape: "brace", dir: right, label: [...], sep: 12pt)
+  #let brace-shape = fletcher.cetz.draw.set-style(node: (brace: (
+    dir: right, label: none, length: auto, sep: 0pt,
+    draw: n => {
+      let draw = fletcher.cetz.draw
+      let (w, h) = n.size
+      let s = n.style
+      let len = if s.length == auto { h * n.unit-length } else { s.length }
+      let sep = s.sep.to-absolute() / n.unit-length
+      let glyph = if s.dir == left { sym.brace.l } else { sym.brace.r }
+      let b = math.equation(math.stretch(glyph, size: len))
+      if s.dir == left {
+        let body = grid(columns: 2, column-gutter: 2pt, align: horizon + right, s.label, b)
+        draw.content((-w / 2 - sep, 0), body, anchor: "east")
+      } else {
+        let body = grid(columns: 2, column-gutter: 2pt, align: horizon + left, b, s.label)
+        draw.content((w / 2 + sep, 0), body, anchor: "west")
+      }
+    },
+  )))
 //标题
   #import "@preview/numbly:0.1.0": numbly
   #set heading(numbering: numbly(
@@ -206,7 +228,7 @@
     first-line-indent: 2em
   )
 //甘特图设置
-  #import "@preview/timeliney:0.1.0"
+  #import "@preview/timeliney:0.4.0"
 
 #align(center, text(30pt)[
   编译原理笔记
@@ -330,9 +352,9 @@
                 columns:2,
                 [token类型],[举例],
                 table.hline(),
-                [comment],[```/*try again*/```],
-                [preprocessor directive],[```#include<stdio.h>```],
-                [preprocessor directive],[```#define NUMS 5, 6```],
+                [comment],[`/*try again*/`],
+                [preprocessor directive],[`#include<stdio.h>`],
+                [preprocessor directive],[`#define NUMS 5, 6`],
                 [macro],[NUMS],
                 [blanks, tabs, and new-lines],[]
               )]
@@ -595,7 +617,7 @@
               - e-transition 也要考虑，且不算在字符数里
             + 具体的转换方法:$"NFA" M = (K,Sigma,Delta,s,F) , "DFA" M' = (K',Sigma',Delta',s',F')$
               - $K' = 2^K = {Q : Q subset.eq K}$
-              - $F' = {Q in K': Q sect F eq.not emptyset}$
+              - $F' = {Q in K': Q inter F eq.not emptyset}$
               - $s' = E(s)$
                 - 定义$forall q in K, E(q) = {p in K: (q,e) tack.r_M^* (p,e)}$
                 - 即E(q)是q可以通过e-transition 到达的状态集合(#sym.epsilon\闭包)
@@ -2488,7 +2510,7 @@
               )
           ])
         + 第二种方法:定义一个新的类型,然后将YYSTYLE定义为该类型,然而必须手动定义
-          ```#define YYSTYPE ASTNode```
+          `#define YYSTYPE ASTNode`
       ==== Embedded Actions 
         - 之前就提到过,可以在进行产生式选择的同时执行Action Code,这就是Embedded Actions,它可以使得choice和code同时执行
         - 有一些code需要在rule被完全识别之前就执行,比如: 
@@ -4120,6 +4142,8 @@
               #align(left,[#text(6pt,[
                 #diagram(
                   node-stroke: 1pt,
+                  brace-shape,
+                  spacing: (2em, 1.5em),
                   
                   node((2,1),[
                     argument n\ 
@@ -4129,8 +4153,8 @@
                     static link
                   ],shape:rect,width: 10em,fill: white),
                   node(enclose: ((2,1),(2,1),(2,1)),fill:gray.lighten(60%)),
-                  node((3,1),shape:brace.with(dir:right, label: [previous frame],length:9em)),
-                  node((1,1),shape:brace.with(dir:left, label: [*_incoming arguments_*\ caller传入,使用frame pointer读取],length:9em)),
+                  node((3,1),shape:"brace", dir:right, label: [previous frame],length:9em),
+                  node((1,1),shape:"brace", dir:left, label: [*_incoming arguments_*\ caller传入,使用frame pointer读取],length:9em),
 
                   node((2,2),[return address],width: 10em,fill: white),
                   node((2,3),[local variables],width: 10em,fill: white),
@@ -4144,9 +4168,9 @@
                     argument 1\
                     static link
                   ],shape:rect,width: 10em,fill: white),
-                  node((1,6),shape:brace.with(dir:left, label: [*_outgoing arguments_*\ callee传出,可能调用其他函数],length:7em)),
+                  node((1,6),shape:"brace", dir:left, label: [*_outgoing arguments_*\ callee传出,可能调用其他函数],length:7em),
 
-                  node(enclose: ((2,2),(2,3),(2,4),(2,5),(2,6)),shape:brace.with(dir:right, label: [current frame],sep:12pt)),
+                  node(enclose: ((2,2),(2,3),(2,4),(2,5),(2,6)),shape:"brace", dir:right, label: [current frame],sep:12pt),
 
                   node(enclose: ((2,2),(2,3),(2,4),(2,5),(2,6),(2,6)),fill: gray.lighten(60%) ),
 
@@ -4154,8 +4178,8 @@
                   node((2,7),[
                     .........
                   ],shape:rect,width: 10em),
-                  node((3,7),shape:brace.with(dir:right, label: [next frame],length:4em)),
-                  // node((1,7),shape:brace.with(dir:left, label: [incoming arguments],length:7em)),
+                  node((3,7),shape:"brace", dir:right, label: [next frame],length:4em),
+                  // node((1,7),shape:"brace", dir:left, label: [incoming arguments],length:7em),
 
 
                   edge((-2,2),(1,2),"o--|>",label: [frame pointer]),
@@ -7501,14 +7525,14 @@
         node(start_pos, [Start], corner-radius: 5pt, fill: rgb("#B9F6CA")),
         node(build_pos, [*Build*: 构建冲突图]),
         node(coalesce_pos, [*Coalesce*: 合并MOVE节点]),
-        node(simplify_check_pos, [有度数 < K 的节点?], shape: diamond),
+        node(simplify_check_pos, [有度数 < K 的节点?], shape: "diamond"),
         node(simplify_action_pos, [Simplify: 将节点压入栈]),
-        node(empty_check_pos, [图是否为空?], shape: diamond),
+        node(empty_check_pos, [图是否为空?], shape: "diamond"),
         node(spill_action_pos, [*Spill*: 选择节点压入栈]),
         node(select_pos, [*Select*: 出栈并分配颜色]),
-        node(assign_check_pos, [分配成功?], shape: diamond),
+        node(assign_check_pos, [分配成功?], shape: "diamond"),
         node(rewrite_pos, [*Actual Spill*: 重写程序], fill: rgb("#FFCDD2")),
-        node(stack_empty_check_pos, [栈是否为空?], shape: diamond),
+        node(stack_empty_check_pos, [栈是否为空?], shape: "diamond"),
         node(success_pos, [Success], corner-radius: 5pt, fill: rgb("#B9F6CA")),
 
         // --- 3. 绘制所有连接边 ---

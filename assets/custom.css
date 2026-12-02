@@ -196,6 +196,18 @@ table tbody tr {
     border-bottom: 1px solid var(--highlight-weak, rgba(128, 128, 128, 0.2));
 }
 
+/* Keep wide instruction and comparison tables scrollable within the text column. */
+article table {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+article section > table {
+    max-width: 65%;
+}
+
 /* === Callout 提示框样式 === */
 .callout {
     margin: 1.5rem 0;
@@ -255,6 +267,19 @@ table tbody tr {
         display: none !important;
     }
 
+    article {
+        overflow-wrap: anywhere;
+    }
+
+    article table {
+        overflow-wrap: normal;
+    }
+
+    .callout-stick {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+
     .article-byline,
     section > img,
     section > svg,
@@ -267,9 +292,10 @@ table tbody tr {
         transform: none !important;
     }
 
-    section > table {
+    article section > table {
         left: 0 !important;
         transform: none !important;
+        max-width: 100%;
     }
 
     /* 移动端取消标题缩进，保持顶格 */
